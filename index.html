@@ -2383,46 +2383,6 @@
         fileName: `Lineas_Captura_CTC_${currentExerciseYear}.xlsx`
       });
     }
-          });
-          rows.push(row);
-        });
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Obligaciones');
-      XLSX.writeFile(wb, `Control_Obligaciones_CTC_${currentExerciseYear}.xlsx`);
-    }
-
-    function exportLinesExcel() {
-      if (!window.XLSX) return;
-      const rows = [];
-      const periods = selectedPeriod === 'ALL_YEAR' ? ORDERED_MONTH_CODES : [selectedPeriod];
-      companies.forEach(c => {
-        periods.forEach(p => {
-          const rec = ensureRecord(c.rfc, p);
-          OBLIGATIONS.filter(o => o.hasPayment).forEach(ob => {
-            const it = rec[ob.key];
-            if (it && !it.notObligated && (it.captureLine || Number(it.amount || 0) > 0)) {
-              rows.push({
-                Ejercicio: currentExerciseYear,
-                Periodo: MONTHS_ES[p],
-                RFC: c.rfc,
-                Razon_Social: c.name,
-                Obligacion: ob.short,
-                Linea_Captura: it.captureLine || '',
-                Vencimiento: it.dueDate || '',
-                Importe: Number(it.amount || 0),
-                Estatus: it.paid ? 'PAGADA' : 'PENDIENTE'
-              });
-            }
-          });
-        });
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Lineas_Captura');
-      XLSX.writeFile(wb, `Lineas_Captura_CTC_${currentExerciseYear}.xlsx`);
-    }
 
     function handleImportExcel(event) {
       const file = event.target.files?.[0];
