@@ -6,6 +6,7 @@
   <title>Control de Obligaciones CTC</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -92,16 +93,58 @@
       color: #991b1b;
     }
 
+    /* Resaltado automático para números de operación clicables */
+    .ctc-op-clickable {
+      color: #1d4ed8 !important;
+      text-decoration: underline dotted rgba(29, 78, 216, 0.45) !important;
+      text-underline-offset: 3px !important;
+      cursor: pointer !important;
+      border-radius: 6px !important;
+      transition: background-color 0.15s ease, color 0.15s ease !important;
+    }
+    .ctc-op-clickable:hover {
+      background-color: #eff6ff !important;
+      color: #1e3a8a !important;
+      text-decoration: underline !important;
+    }
+
     @media (max-width: 640px) {
       body { overflow-x: hidden; }
       table { font-size: 12px; }
     }
     @media print {
-      .ctc-tools, #ctc-fixed-hscroll-bar { display: none !important; }
+      .ctc-tools, #ctc-fixed-hscroll-bar, #floating-payment-popover, .fixed { display: none !important; }
+      body { background: #ffffff !important; padding-bottom: 0 !important; }
+      .ctc-print-header { display: flex !important; }
+    }
+    .ctc-print-header {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 12px 20px 16px 20px;
+      border-bottom: 3px solid #530553;
+      margin-bottom: 12px;
+      background: #ffffff;
     }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col pb-14">
+  <!-- Encabezado exclusivo para Imprimir / Guardar como PDF con el logo CTConsultoría -->
+  <div class="ctc-print-header">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <svg width="74" height="74" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M98 34 A48 48 0 1 0 78 104" stroke="#530553" stroke-width="9" stroke-linecap="round"/>
+        <path d="M35 28 A36 36 0 1 0 90 78" stroke="#857ba3" stroke-width="8" stroke-linecap="round"/>
+        <path d="M40 42 H80 M60 42 V84" stroke="#787878" stroke-width="9" stroke-linecap="round"/>
+      </svg>
+      <div style="font-size:15px;font-weight:800;color:#530553;letter-spacing:-0.01em;">CTConsultoría</div>
+    </div>
+    <div style="background:#7e6796;color:#fff;padding:14px 32px;border-radius:14px;text-align:center;flex:1;max-width:520px;">
+      <div style="font-size:22px;font-weight:800;letter-spacing:0.04em;">CONTROL DE OBLIGACIONES CTC</div>
+      <div id="print-header-subtitle" style="font-size:12px;font-weight:600;opacity:0.95;margin-top:2px;">Ejercicio 2026</div>
+    </div>
+  </div>
   <div class="ctc-tools" style="display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;flex-wrap:wrap">
     <button onclick="ctcExportCsv()" style="background:#0f766e;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">⬇ Exportar tablero CSV</button>
     <button onclick="window.print()" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">🖨 Imprimir</button>
@@ -429,8 +472,8 @@
   </div>
 
   <!-- Botón flotante de Calendario de Pagos -->
-  <div class="fixed top-3 right-3 z-40 flex flex-col items-end gap-2.5 opacity-90 hover:opacity-100">
-    <div id="floating-payment-popover" class="hidden w-80 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+  <div class="fixed bottom-16 right-4 z-[9995] flex flex-col items-end gap-2 pointer-events-none">
+    <div id="floating-payment-popover" class="hidden pointer-events-auto w-80 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
       <div class="bg-ctc-800 text-white px-4 py-3 flex items-center justify-between">
         <div>
           <p class="text-xs font-extrabold uppercase tracking-wider">Calendario de Pagos</p>
@@ -444,46 +487,15 @@
     <button
       type="button"
       onclick="togglePaymentPopover()"
-      class="flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full bg-ctc-800 hover:bg-ctc-900 text-white shadow-xl border-2 border-white transition cursor-pointer"
+      class="pointer-events-auto flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full bg-ctc-800/85 hover:bg-ctc-900 text-white shadow-lg border border-white/80 backdrop-blur-xs opacity-75 hover:opacity-100 transition cursor-pointer"
     >
-      <span class="w-8 h-8 rounded-full bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center">$</span>
+      <span class="w-7 h-7 rounded-full bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center">$</span>
       <span class="text-xs font-extrabold tracking-wide">Pagos</span>
     </button>
   </div>
-
-  <!-- Modal: Detalle / Captura de Obligaciones por Empresa y Periodo -->
-  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-2xs p-4 overflow-y-auto">
-    <div class="max-w-3xl mx-auto my-6 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="px-5 py-4 bg-ctc-800 text-white flex items-center justify-between gap-3">
-        <div>
-          <h3 id="detail-modal-title" class="text-base font-extrabold">Empresa</h3>
-          <p id="detail-modal-subtitle" class="text-xs text-ctc-100"></p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="openEditCompanyModalFromDetail()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-white cursor-pointer">
-            Editar Empresa
-          </button>
-          <button type="button" onclick="closeDetailModal()" class="text-white/80 hover:text-white font-bold text-lg px-1 cursor-pointer">✕</button>
-        </div>
+        <button type="button" onclick="togglePaymentPopover(false)" class="text-white/80 hover:text-white font-bold text-sm cursor-pointer">✕</button>
       </div>
-
-      <form id="detail-modal-form" onsubmit="saveDetailModal(event)" class="p-5 space-y-4 max-h-[78vh] overflow-y-auto custom-scroll">
-        <div id="detail-obligations-container" class="space-y-4"></div>
-
-        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onclick="deleteCurrentPeriodRecords()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">
-            Eliminar Registros del Periodo
-          </button>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-              Cancelar
-            </button>
-            <button type="submit" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-ctc-800 hover:bg-ctc-900 text-white cursor-pointer">
-              Guardar Cambios
-            </button>
-          </div>
-        </div>
-      </form>
+      <div id="floating-payment-body" class="p-3.5 space-y-3 text-xs max-h-80 overflow-y-auto custom-scroll"></div>
     </div>
   </div>
 
@@ -2136,29 +2148,241 @@
       document.getElementById('receipts-feedback')?.classList.add('hidden');
     }
 
-    function exportMainExcel() {
-      if (!window.XLSX) return;
-      const rows = [];
+    // Genera el logo CTConsultoría como imagen PNG (Base64) para incrustarlo en Excel (.xlsx)
+    async function generateCtcLogoBase64() {
+      return new Promise((resolve) => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 260;
+          canvas.height = 240;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const cx = 130;
+          const cy = 96;
+
+          // Arco exterior morado CTC
+          ctx.beginPath();
+          ctx.arc(cx, cy, 74, -Math.PI * 0.22, Math.PI * 1.15, true);
+          ctx.strokeStyle = '#530553';
+          ctx.lineWidth = 14;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Arco interior lavanda
+          ctx.beginPath();
+          ctx.arc(cx, cy, 54, Math.PI * 1.38, Math.PI * 0.22, true);
+          ctx.strokeStyle = '#857ba3';
+          ctx.lineWidth = 12;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Letra "T" central gris
+          ctx.beginPath();
+          ctx.moveTo(cx - 32, cy - 28);
+          ctx.lineTo(cx + 32, cy - 28);
+          ctx.moveTo(cx, cy - 28);
+          ctx.lineTo(cx, cy + 34);
+          ctx.strokeStyle = '#787878';
+          ctx.lineWidth = 14;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Texto "CTConsultoría"
+          ctx.fillStyle = '#530553';
+          ctx.font = '800 31px Inter, Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('CTConsultoría', cx, 212);
+
+          resolve(canvas.toDataURL('image/png'));
+        } catch (err) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function downloadStyledWorkbook({ sheetName, bannerTitle, headers, rows, fileName }) {
+      if (!window.ExcelJS) {
+        // Respaldo con SheetJS si ExcelJS no estuviera disponible
+        if (!window.XLSX) return;
+        const data = rows.map(r => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = r[i]; });
+          return obj;
+        });
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        XLSX.writeFile(wb, fileName);
+        return;
+      }
+
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet(sheetName);
+
+      // Espacio superior para el logo y el recuadro morado de título
+      ws.getRow(1).height = 24;
+      ws.getRow(2).height = 24;
+      ws.getRow(3).height = 24;
+      ws.getRow(4).height = 20;
+      ws.getRow(5).height = 10;
+
+      const logoBase64 = await generateCtcLogoBase64();
+      if (logoBase64) {
+        const imgId = wb.addImage({ base64: logoBase64, extension: 'png' });
+        ws.addImage(imgId, {
+          tl: { col: 0.2, row: 0.1 },
+          ext: { width: 118, height: 108 }
+        });
+      }
+
+      // Banda morada de título (similar a la captura "DIOT 2026")
+      const lastCol = Math.max(headers.length, 4);
+      const startTitleCol = Math.min(4, lastCol);
+      ws.mergeCells(1, startTitleCol, 3, lastCol);
+      const titleCell = ws.getCell(1, startTitleCol);
+      titleCell.value = bannerTitle;
+      titleCell.font = { name: 'Calibri', size: 22, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7E6796' } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      titleCell.border = {
+        top: { style: 'thin', color: { argb: 'FF530553' } },
+        left: { style: 'thin', color: { argb: 'FF530553' } },
+        bottom: { style: 'thin', color: { argb: 'FF530553' } },
+        right: { style: 'thin', color: { argb: 'FF530553' } }
+      };
+
+      // Encabezados de tabla en fila 6
+      const headerRow = ws.getRow(6);
+      headerRow.values = headers;
+      headerRow.height = 22;
+      headers.forEach((_, idx) => {
+        const cell = headerRow.getCell(idx + 1);
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B8B' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FF334155' } },
+          left: { style: 'thin', color: { argb: 'FF334155' } },
+          bottom: { style: 'thin', color: { argb: 'FF334155' } },
+          right: { style: 'thin', color: { argb: 'FF334155' } }
+        };
+      });
+
+      // Filas de datos con bandas suaves
+      rows.forEach((r, rIdx) => {
+        const row = ws.getRow(7 + rIdx);
+        row.values = r;
+        const fillArgb = rIdx % 2 === 0 ? 'FFEFF6FF' : 'FFFFFFFF';
+        headers.forEach((_, cIdx) => {
+          const cell = row.getCell(cIdx + 1);
+          const val = String(cell.value ?? '').toUpperCase();
+          cell.font = { name: 'Calibri', size: 10, color: { argb: val === 'NO OBLIGADO' || val === 'NO APLICA' ? 'FF991B1B' : 'FF0F172A' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: val === 'NO OBLIGADO' || val === 'NO APLICA' ? 'FFFECACA' : fillArgb } };
+          cell.alignment = { vertical: 'middle', horizontal: cIdx <= 2 ? 'center' : 'center' };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+        });
+      });
+
+      // Ajuste de anchos de columna
+      headers.forEach((h, i) => {
+        let maxLen = String(h).length;
+        rows.forEach(r => {
+          const l = String(r[i] ?? '').length;
+          if (l > maxLen) maxLen = l;
+        });
+        ws.getColumn(i + 1).width = Math.min(Math.max(maxLen + 4, 14), 40);
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Excel descargado con logo CTConsultoría: ${fileName}`);
+    }
+
+    async function exportMainExcel() {
       const periods = selectedPeriod === 'ALL_YEAR' ? ORDERED_MONTH_CODES : [selectedPeriod];
+      const headers = ['Ejercicio', 'Periodo', 'RFC', 'Razon Social', 'Gerente', 'Encargado'];
+      OBLIGATIONS.forEach(ob => {
+        headers.push(ob.short);
+        if (ob.hasPayment) {
+          headers.push(`${ob.short} Importe`, `${ob.short} LC`, `${ob.short} Estatus Pago`);
+        }
+      });
+
+      const rows = [];
       companies.forEach(c => {
         periods.forEach(p => {
           const rec = ensureRecord(c.rfc, p);
-          const row = {
-            Ejercicio: currentExerciseYear,
-            Periodo: MONTHS_ES[p],
-            RFC: c.rfc,
-            Razon_Social: c.name,
-            Gerente: c.manager || '',
-            Encargado: c.lead || ''
-          };
+          const r = [currentExerciseYear, MONTHS_ES[p], c.rfc, c.name, c.manager || '', c.lead || ''];
           OBLIGATIONS.forEach(ob => {
             const it = rec[ob.key];
-            row[ob.short] = it?.notObligated ? 'NO OBLIGADO' : (it?.folio || (isObligationCompleted(it) ? 'PRESENTADA' : 'PENDIENTE'));
+            r.push(it?.notObligated ? 'NO OBLIGADO' : (it?.folio || (isObligationCompleted(it) ? 'PRESENTADA' : 'PENDIENTE')));
             if (ob.hasPayment) {
-              row[`${ob.short}_Importe`] = Number(it?.amount || 0);
-              row[`${ob.short}_LC`] = it?.captureLine || '';
-              row[`${ob.short}_Estatus_Pago`] = Number(it?.amount || 0) <= 0 ? 'N/A' : (it?.paid ? 'PAGADA' : 'PENDIENTE');
+              r.push(Number(it?.amount || 0));
+              r.push(it?.captureLine || '');
+              r.push(Number(it?.amount || 0) <= 0 ? 'N/A' : (it?.paid ? 'PAGADA' : 'PENDIENTE'));
             }
+          });
+          rows.push(r);
+        });
+      });
+
+      const label = selectedPeriod === 'ALL_YEAR' ? currentExerciseYear : `${MONTHS_ES[selectedPeriod].toUpperCase()} ${currentExerciseYear}`;
+      await downloadStyledWorkbook({
+        sheetName: 'Obligaciones',
+        bannerTitle: `OBLIGACIONES CTC ${label}`,
+        headers,
+        rows,
+        fileName: `Control_Obligaciones_CTC_${currentExerciseYear}.xlsx`
+      });
+    }
+
+    async function exportLinesExcel() {
+      const periods = selectedPeriod === 'ALL_YEAR' ? ORDERED_MONTH_CODES : [selectedPeriod];
+      const headers = ['Ejercicio', 'Periodo', 'RFC', 'Razon Social', 'Obligacion', 'Linea de Captura', 'Vencimiento', 'Importe', 'Estatus'];
+      const rows = [];
+      companies.forEach(c => {
+        periods.forEach(p => {
+          const rec = ensureRecord(c.rfc, p);
+          OBLIGATIONS.filter(o => o.hasPayment).forEach(ob => {
+            const it = rec[ob.key];
+            if (it && !it.notObligated && (it.captureLine || Number(it.amount || 0) > 0)) {
+              rows.push([
+                currentExerciseYear,
+                MONTHS_ES[p],
+                c.rfc,
+                c.name,
+                ob.short,
+                it.captureLine || '',
+                it.dueDate || '',
+                Number(it.amount || 0),
+                it.paid ? 'PAGADA' : 'PENDIENTE'
+              ]);
+            }
+          });
+        });
+      });
+
+      await downloadStyledWorkbook({
+        sheetName: 'Lineas_Captura',
+        bannerTitle: `LÍNEAS DE CAPTURA ${currentExerciseYear}`,
+        headers,
+        rows,
+        fileName: `Lineas_Captura_CTC_${currentExerciseYear}.xlsx`
+      });
+    }
           });
           rows.push(row);
         });
@@ -2477,6 +2701,15 @@
         openAcuseViewer(ctx.rfc, ctx.period, ctx.obKey);
       };
     })();
+
+    // Cerrar el popover flotante de Pagos al hacer clic fuera
+    document.addEventListener('click', (e) => {
+      const widget = document.getElementById('ctc-floating-pay-widget');
+      const pop = document.getElementById('floating-payment-popover');
+      if (widget && pop && !pop.classList.contains('hidden') && !widget.contains(e.target)) {
+        pop.classList.add('hidden');
+      }
+    });
 
     // Inicialización y barras horizontales sincronizadas
     window.addEventListener('DOMContentLoaded', () => {
