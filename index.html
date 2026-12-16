@@ -240,7 +240,20 @@
 
     <!-- Barra de filtros -->
     <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3.5">
+        <div>
+          <label for="exercise-year-select" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Año / Ejercicio</label>
+          <select id="exercise-year-select" onchange="handleExerciseYearChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-ctc-600">
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+            <option value="2029">2029</option>
+            <option value="2030">2030</option>
+          </select>
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-1">
             <label for="period-select" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Periodo</label>
@@ -704,6 +717,28 @@
     ];
 
     let records = {};
+    let recordsByYear = { '2026': records };
+
+    function switchYearStore(year) {
+      const y = String(year || '2026');
+      if (!recordsByYear[y]) {
+        recordsByYear[y] = {};
+      }
+      currentExerciseYear = y;
+      records = recordsByYear[y];
+      const ySel = document.getElementById('exercise-year-select');
+      if (ySel) ySel.value = y;
+      updateExerciseYearBadge();
+    }
+
+    function handleExerciseYearChange() {
+      const ySel = document.getElementById('exercise-year-select');
+      if (!ySel) return;
+      switchYearStore(ySel.value);
+      populatePeriodSelect();
+      renderAll();
+      showToast(`Cambiado al Ejercicio ${currentExerciseYear}`);
+    }
 
     function getTodayIso() {
       const now = new Date();
@@ -1988,7 +2023,7 @@
         const parsed = parseReceiptData(text, file.name, expectedKey);
 
         if (parsed.year) {
-          currentExerciseYear = parsed.year;
+          switchYearStore(parsed.year);
           latestYear = parsed.year;
         }
 
@@ -2022,6 +2057,7 @@
         const resolvedFolio = parsed.folio || prev.folio || '';
 
         if (window.ctcSaveAcuseBlob) {
+          await window.ctcSaveAcuseBlob(`${currentExerciseYear}::${parsed.rfc}::${parsed.period}::${parsed.obKey}`, file);
           await window.ctcSaveAcuseBlob(`${parsed.rfc}::${parsed.period}::${parsed.obKey}`, file);
           if (resolvedFolio) {
             await window.ctcSaveAcuseBlob(`FOLIO::${resolvedFolio}`, file);
@@ -2200,7 +2236,8 @@
         currentExerciseYear,
         selectedPeriod,
         companies,
-        records
+        records,
+        recordsByYear
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -2219,8 +2256,12 @@
         try {
           const parsed = JSON.parse(e.target.result);
           if (Array.isArray(parsed.companies)) companies = parsed.companies;
-          if (parsed.records && typeof parsed.records === 'object') records = parsed.records;
-          if (parsed.currentExerciseYear) currentExerciseYear = String(parsed.currentExerciseYear);
+          if (parsed.recordsByYear && typeof parsed.recordsByYear === 'object') {
+            recordsByYear = parsed.recordsByYear;
+          } else if (parsed.records && typeof parsed.records === 'object') {
+            recordsByYear = { [String(parsed.currentExerciseYear || '2026')]: parsed.records };
+          }
+          switchYearStore(parsed.currentExerciseYear || '2026');
           populatePeriodSelect();
           renderAll();
           showToast('Respaldo cargado correctamente');
@@ -2238,7 +2279,8 @@
       selectedCompanyRfc = 'ALL';
       activeObligationFilter = null;
       boardView = 'general';
-      records = {};
+      recordsByYear = { '2026': {} };
+      records = recordsByYear['2026'];
       companies = [
         {
           rfc: 'AFA2407123L1',
@@ -2257,7 +2299,8 @@
 
     function clearEntireTable() {
       companies = [];
-      records = {};
+      recordsByYear = { [currentExerciseYear]: {} };
+      records = recordsByYear[currentExerciseYear];
       selectedCompanyRfc = 'ALL';
       activeObligationFilter = null;
       const cmpSel = document.getElementById('company-select');
@@ -2358,8 +2401,8 @@
         dl.classList.add('hidden');
         body.innerHTML = '<p class="text-xs text-slate-600 font-medium">Cargando acuse...</p>';
         document.getElementById('ctc-acuse-modal').classList.remove('hidden');
-
-        let entry = await window.ctcGetAcuseBlob(`${rfc}::${period}::${obKey}`);
+        let entry = await window.ctcGetAcuseBlob(`${currentExerciseYear}::${rfc}::${period}::${obKey}`);
+        if (!entry) entry = await window.ctcGetAcuseBlob(`${rfc}::${period}::${obKey}`);
         if (!entry && rec.folio) entry = await window.ctcGetAcuseBlob(`FOLIO::${rec.folio}`);
 
         if (!entry || !entry.blob) {
@@ -2423,6 +2466,7 @@
       window.handleAttachAcuseInViewer = async (e) => {
         const file = e.target.files?.[0];
         if (!file || !ctx) return;
+        await window.ctcSaveAcuseBlob(`${currentExerciseYear}::${ctx.rfc}::${ctx.period}::${ctx.obKey}`, file);
         await window.ctcSaveAcuseBlob(`${ctx.rfc}::${ctx.period}::${ctx.obKey}`, file);
         const rec = ensureRecord(ctx.rfc, ctx.period)[ctx.obKey];
         if (rec) {
