@@ -2,9 +2,6 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=65212790-2c49-4db8-af06-b93b53b1c707
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Obligaciones CTC</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -34,24 +31,86 @@
     };
   </script>
   <style>
+    /* Botón compacto y limpio para editar empresa */
+    .ctc-edit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+      background: #f5f3ff;
+      color: #5e237c;
+      border: 1px solid #ddd6fe;
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ctc-edit-btn:hover {
+      background: #ede9fe;
+      border-color: #c4b5fd;
+      color: #3b1350;
+    }
+
     .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
     .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    #board-table-wrapper { overflow-x: scroll !important; cursor: grab; scrollbar-width: auto; }
+    #board-table-wrapper::-webkit-scrollbar { height: 14px; }
+    #board-table-wrapper::-webkit-scrollbar-thumb { background: #7c3aed; border-radius: 999px; }
+    #ctc-fixed-hscroll-track::-webkit-scrollbar { height: 14px; }
+    #ctc-fixed-hscroll-track::-webkit-scrollbar-thumb { background: #5e237c; border-radius: 999px; border: 2px solid #e2e8f0; }
+
+    tr.ctc-selected td { background: linear-gradient(90deg, #f5f3ff, #ecfdf5) !important; }
+    tr.ctc-selected td:first-child { box-shadow: inset 4px 0 0 #7c3aed; border-radius: 10px 0 0 10px; }
+    tr.ctc-selected td:last-child { border-radius: 0 10px 10px 0; }
+
+    /* Botón compacto y limpio para quitar empresa */
+    .ctc-remove {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      background: #fff5f5;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ctc-remove:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    @media (max-width: 640px) {
+      body { overflow-x: hidden; }
+      table { font-size: 12px; }
+    }
+    @media print {
+      .ctc-tools, #ctc-fixed-hscroll-bar { display: none !important; }
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-<div class="ctc-tools" style="display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;flex-wrap:wrap">
-<button onclick="ctcExportCsv()" style="background:#0f766e;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">⬇ Exportar tablero CSV</button>
-<button onclick="window.print()" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">🖨 Imprimir</button>
-</div>
-
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col pb-14">
+  <div class="ctc-tools" style="display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;flex-wrap:wrap">
+    <button onclick="ctcExportCsv()" style="background:#0f766e;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">⬇ Exportar tablero CSV</button>
+    <button onclick="window.print()" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)">🖨 Imprimir</button>
+  </div>
 
   <!-- Encabezado principal -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
       <div class="flex items-center gap-3.5">
-        <!-- Logotipo SVG CTConsultoría -->
         <div class="flex items-center gap-2.5 shrink-0 select-none">
           <svg class="w-11 h-11" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo CTConsultoría">
             <path d="M53.5 18.5A25 25 0 1 0 43.2 55.2" stroke="#530553" stroke-width="5.2" stroke-linecap="round"/>
@@ -138,7 +197,7 @@
               Carga Inteligente de Acuses SAT, SUA, ISN, Contabilidad, DIOT y Comprobantes de Pago (PDF / XML)
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Arrastra tus acuses o CSF aquí para extraer RFC, obligación, periodo/ejercicio, folio, importe, línea de captura, fecha de pago y validar faltantes.
+              Arrastra tus acuses o CSF aquí para extraer RFC, obligación, periodo/ejercicio, folio, importe, línea de captura, fecha de pago y guardar el PDF/XML para abrirlo con un clic en su número de operación.
             </p>
           </div>
         </div>
@@ -318,6 +377,44 @@
     </div>
   </main>
 
+  <!-- Barra horizontal fija inferior sincronizada con la tabla -->
+  <div id="ctc-fixed-hscroll-bar" style="display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:9990;width:min(94vw,1200px);background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);border:1px solid #cbd5e1;border-radius:9999px;padding:8px 14px;box-shadow:0 12px 30px rgba(15,23,42,0.22);align-items:center;gap:10px;">
+    <button type="button" onclick="document.getElementById('board-table-wrapper').scrollBy({left:-420,behavior:'smooth'})" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 cursor-pointer">◀ Izq</button>
+    <div id="ctc-fixed-hscroll-track" class="flex-1 overflow-x-auto overflow-y-hidden h-4 rounded-full bg-slate-200">
+      <div id="ctc-fixed-hscroll-inner" style="height:1px"></div>
+    </div>
+    <button type="button" onclick="document.getElementById('board-table-wrapper').scrollBy({left:420,behavior:'smooth'})" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 cursor-pointer">Der ▶</button>
+  </div>
+
+  <!-- Modal Visor de Acuse PDF / XML al hacer clic en el número de operación -->
+  <div id="ctc-acuse-modal" class="fixed inset-0 z-[9999] hidden bg-slate-900/70 backdrop-blur-xs p-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-ctc-800 text-white flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-ctc-100 font-semibold">Visor de Acuse Original</p>
+          <h3 id="ctc-acuse-modal-title" class="text-sm sm:text-base font-extrabold">Acuse</h3>
+        </div>
+        <button type="button" onclick="closeAcuseViewer()" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="ctc-acuse-modal-body" class="p-4 bg-slate-100 flex-1 overflow-y-auto overflow-x-auto min-h-[340px] flex flex-col items-center justify-start"></div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3.5 py-2 rounded-xl text-xs font-bold bg-ctc-50 hover:bg-ctc-100 text-ctc-800 border border-ctc-200 cursor-pointer">
+            📎 Subir / Reemplazar PDF o XML
+            <input id="ctc-acuse-attach-input" type="file" accept=".pdf,.xml,.txt" class="hidden" onchange="handleAttachAcuseInViewer(event)" />
+          </label>
+          <button type="button" id="ctc-acuse-edit-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            Editar datos del periodo
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="ctc-acuse-download-btn" download class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white">Descargar Acuse</a>
+          <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Botón flotante de Calendario de Pagos -->
   <div class="fixed top-3 right-3 z-40 flex flex-col items-end gap-2.5 opacity-90 hover:opacity-100">
     <div id="floating-payment-popover" class="hidden w-80 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
@@ -463,7 +560,6 @@
   </div>
 
   <script>
-    // Configurar worker de PDF.js si está disponible
     if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
@@ -500,7 +596,6 @@
       diciembre: '12', dic: '12', december: '12'
     };
 
-    // Estado de la aplicación en memoria
     let currentExerciseYear = '2026';
     let selectedPeriod = '11';
     let selectedCompanyRfc = 'ALL';
@@ -513,846 +608,101 @@
     let pendingDirectObligationKey = null;
 
     let companies = [
-      {
-            "rfc": "AFA2407123L1",
-            "name": "A+ON FACTIBILIDAD SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "SADA880425234",
-            "name": "ABRAHAM SACAL DUMANI",
-            "regime": "",
-            "manager": "",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "AIE090323315",
-            "name": "AGL IMPULSO EMPRESARIAL",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "ALU250620SV0",
-            "name": "ALUREA",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "ACI2106154M0",
-            "name": "ANCI CONSEJEROS INDEPENDIENTES SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "ARK250702V4A",
-            "name": "ARKVANGUARD",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "BEAN891015CN4",
-            "name": "ANDRAS BENDEGUZ",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "AVI240304ND8",
-            "name": "ARRENDAMIENTOS VISUA SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "GOBA850118PKA",
-            "name": "ARTURO SAMUEL GMORA BACKAL",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "ACT920624BL9",
-            "name": "ASOCIACION DE CONDOMINOS TRIANON AC",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "AID2402155H2",
-            "name": "AURORA IMA DATA",
-            "regime": "",
-            "manager": "",
-            "lead": "",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "LEAU930908UN8",
-            "name": "AUGUSTO JEREMIAS L' ESTRANGE",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "AFA230223CL3",
-            "name": "AXIAL FACTIBILIDAD SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "BED240418M98",
-            "name": "BA EDICIONES SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "BAK220920LL7",
-            "name": "BAKERYLAND SA DE CV",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "BBF251103SA4",
-            "name": "BANCO BANCREA SA FIDEICOMISO BT32725",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "BAS250619GH2",
-            "name": "BASTER 177 MX S.A. DE C.V.",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "BCO2404164Z6",
-            "name": "BEAUTY UP COMERCIAL",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "BLM1712073C1",
-            "name": "BLUEPLANET LABS MEXICO SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "BAD121107UI8",
-            "name": "BSD ADMINISTRADORA",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "BPR120510HB8",
-            "name": "BSM PRIME S.A. DE C.V.",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "ZECA901127PP3",
-            "name": "CAROLINA ZEBALLOS",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "CAJ240307UAA",
-            "name": "CAJATRONIX SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "CAR240517SV8",
-            "name": "CARTONMETRIX SAPI DE CV",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "CBI170309841",
-            "name": "CENTRAL DE BIOMEDICINA SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "CHF230413671",
-            "name": "CONSULTORIA HIGH F",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "CRU210413824",
-            "name": "CRUANT",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "MARTHA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "CFO260428TP6",
-            "name": "CUMBRE FORMATIVA",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "DHL240829PB9",
-            "name": "DITRON HOME LIVING SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "GODE850518JK0",
-            "name": "DESIREE MARIA GOSTANIAN",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "DLO251002I17",
-            "name": "DRIVENET LOGISTICS",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "GORE730505UM2",
-            "name": "EDGAR GONZALEZ REYES",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "DUME5811019C0",
-            "name": "EMILIA DUMANI MUSTRI",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "SACE881209JG7",
-            "name": "EMILIO SALLEH CHACALO",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "EBR2604155F0",
-            "name": "ETERNAL BRANDS",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "ZACE860205L89",
-            "name": "ESTHER ZAGA CREDI",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "FLM230227K60",
-            "name": "FC LLAVE EN MANO SC",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "FPE190220LY8",
-            "name": "FCARDOSO PLANEACION ESTRATEGICA SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "FFT151013HN2",
-            "name": "FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "GAT121025DJA",
-            "name": "GES & TLC BIOTECNOLOGIA",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "GDB200407I49",
-            "name": "GRUPO DISTRIBUIDOR BRONTO",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "GMK220531U66",
-            "name": "GRUPO MEDICO KONA SC",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "MARTHA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "HPP170308JP8",
-            "name": "HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "IAU25110653A",
-            "name": "IFSE ACTIVOS 1",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "INC950102V40",
-            "name": "INCORADA",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "IVI250220A54",
-            "name": "INSTITUTO DE VITALIDAD INTEGRAL SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "MEFJ8810023E4",
-            "name": "JAQUELINE MESCHOULAM FARJI",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "GAMJ981112993",
-            "name": "JERONIMO GARCIA-COLIN MURILLO",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "SETJ870219V43",
-            "name": "JOSÉ SEVILLA TREVES",
-            "regime": "",
-            "manager": "",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "KIN230807IC8",
-            "name": "KANDII INVERSIONES S DE RL DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "KDE231219FD0",
-            "name": "KUBO DIGITAL ENTERPRISES SA DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "KDI160610N50",
-            "name": "KUBO DIGITAL S DE RL DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "LCE230109QD3",
-            "name": "LANE8 CONSULTORIA EMPRESARIA",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "LOE260211NK9",
-            "name": "LAW OFFICES OF EMILIO SALLEH",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "LST220401SF9",
-            "name": "LEX SOLUCIONES PARA TU EMPRESA SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "LTP220530CG4",
-            "name": "LIQUIDEZ PARA TU PATRIMONIO",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "LAR231129377",
-            "name": "LOO ARRENDAMIENTO SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "CASF641001HY5",
-            "name": "MARIA FERNANDA CARDOSO SUAREZ",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "GOMS930908TX8",
-            "name": "MARIA SARA GODINEZ MARTINEZ",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "TOCM930805U60",
-            "name": "MATIAS MANUEL TORRES CONTRERAS",
-            "regime": "",
-            "manager": "",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "LEMA851028RT1",
-            "name": "MAURO FEDERICO L' ESTRANGE",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "DISM850606HI5",
-            "name": "MICHELLE LEA DICKTER SARFATI",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "GICN780826P13",
-            "name": "NICOLAS GIRALDO CALLE",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "OVC260204PK9",
-            "name": "OZORA VC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "PAG200417AU2",
-            "name": "PANADERIA AJLA GOURMET SADECV",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "PEN1405134S7",
-            "name": "PARAGOT ENTERTAINMENT",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "SEPA741202HN5",
-            "name": "PASCAL SFEIR",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "PFI210816DX5",
-            "name": "PLATINUM FIX",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "MARTHA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "QCO110621C40",
-            "name": "QUE COSAS S.A. DE C.V.",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "MARTHA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "ZACR910130AP7",
-            "name": "RAFAEL ZAGA CREDI",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "ZURO810813UL5",
-            "name": "RODRIGO ANIBAL ZUBELDIA",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "ROM220308MH0",
-            "name": "ROMINET SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "DAAR4101091W2",
-            "name": "RAMON GILBERTO DAVILA ACUÑA",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "MEFS9204148H2",
-            "name": "SAMUEL MESCHOULAM FARJI",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "SMS170707HA6",
-            "name": "SANTIAGO, MESCHOULAM, SOLORIO",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "SGR250725UV1",
-            "name": "SMARTDOCS GROUP SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "SPN240506RR6",
-            "name": "SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "SOS240306Q81",
-            "name": "SOLUCIONES OPUS SOLUM S DE RL DE CV",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "LOAS790322G15",
-            "name": "SONIA LOPEZ ALVAREZ",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "SBR260512MC1",
-            "name": "SUSY BRANDS SAPI DE CV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TEM240307M33",
-            "name": "T-ACCES EMPRESARIAL SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "TAL160615GG5",
-            "name": "TALENTRIA SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "TAO2112216H8",
-            "name": "TECNOLOGIA AVANZADA EN ORTOPEDIA",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TME2503193B4",
-            "name": "TENSEC MEXICO",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TRC240307AV4",
-            "name": "THOT RG CONSULTING SC",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "THO2311233X9",
-            "name": "TIMSHELL HOSPITALITY SA DE CV",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "RAQUEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TAC041008J6A",
-            "name": "TOMPHSON ASSET CONTROL",
-            "regime": "",
-            "manager": "JAVIER",
-            "lead": "MARTHA",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TRE191023IMA",
-            "name": "TREZORART",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "interna"
-      },
-      {
-            "rfc": "BEVA8810108X9",
-            "name": "VADIM BEYGELMAN",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "VIR250130SQA",
-            "name": "VIRALVAULT S A P I DECV",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "DANIEL",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "WAK211019HG9",
-            "name": "WAKEUPPROFESIONAL",
-            "regime": "",
-            "manager": "DIEGO",
-            "lead": "YULI",
-            "dueDay": 17,
-            "category": "externa"
-      },
-      {
-            "rfc": "TAYA830124T16",
-            "name": "YARONG TANG",
-            "regime": "",
-            "manager": "CARLOS",
-            "lead": "ANDREA",
-            "dueDay": 17,
-            "category": "fisica"
-      },
-      {
-            "rfc": "SANY830412MWA",
-            "name": "YOLI SANCHEZ NEYOY",
-            "regime": "",
-            "manager": "",
-            "lead": "",
-            "dueDay": 17,
-            "category": "fisica"
-      }
-];
+      { "rfc": "AFA2407123L1", "name": "A+ON FACTIBILIDAD SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "SADA880425234", "name": "ABRAHAM SACAL DUMANI", "regime": "", "manager": "", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "AIE090323315", "name": "AGL IMPULSO EMPRESARIAL", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "ALU250620SV0", "name": "ALUREA", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "ACI2106154M0", "name": "ANCI CONSEJEROS INDEPENDIENTES SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "ARK250702V4A", "name": "ARKVANGUARD", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "externa" },
+      { "rfc": "BEAN891015CN4", "name": "ANDRAS BENDEGUZ", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "AVI240304ND8", "name": "ARRENDAMIENTOS VISUA SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "GOBA850118PKA", "name": "ARTURO SAMUEL GMORA BACKAL", "regime": "", "manager": "DIEGO", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "ACT920624BL9", "name": "ASOCIACION DE CONDOMINOS TRIANON AC", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "externa" },
+      { "rfc": "AID2402155H2", "name": "AURORA IMA DATA", "regime": "", "manager": "", "lead": "", "dueDay": 17, "category": "externa" },
+      { "rfc": "LEAU930908UN8", "name": "AUGUSTO JEREMIAS L' ESTRANGE", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "AFA230223CL3", "name": "AXIAL FACTIBILIDAD SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "BED240418M98", "name": "BA EDICIONES SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "BAK220920LL7", "name": "BAKERYLAND SA DE CV", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "BBF251103SA4", "name": "BANCO BANCREA SA FIDEICOMISO BT32725", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "BAS250619GH2", "name": "BASTER 177 MX S.A. DE C.V.", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "BCO2404164Z6", "name": "BEAUTY UP COMERCIAL", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "externa" },
+      { "rfc": "BLM1712073C1", "name": "BLUEPLANET LABS MEXICO SA DE CV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "BAD121107UI8", "name": "BSD ADMINISTRADORA", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "BPR120510HB8", "name": "BSM PRIME S.A. DE C.V.", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "ZECA901127PP3", "name": "CAROLINA ZEBALLOS", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "CAJ240307UAA", "name": "CAJATRONIX SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "CAR240517SV8", "name": "CARTONMETRIX SAPI DE CV", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "CBI170309841", "name": "CENTRAL DE BIOMEDICINA SA DE CV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "CHF230413671", "name": "CONSULTORIA HIGH F", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "externa" },
+      { "rfc": "CRU210413824", "name": "CRUANT", "regime": "", "manager": "JAVIER", "lead": "MARTHA", "dueDay": 17, "category": "externa" },
+      { "rfc": "CFO260428TP6", "name": "CUMBRE FORMATIVA", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "DHL240829PB9", "name": "DITRON HOME LIVING SA DE CV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "GODE850518JK0", "name": "DESIREE MARIA GOSTANIAN", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "DLO251002I17", "name": "DRIVENET LOGISTICS", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "GORE730505UM2", "name": "EDGAR GONZALEZ REYES", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "DUME5811019C0", "name": "EMILIA DUMANI MUSTRI", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "SACE881209JG7", "name": "EMILIO SALLEH CHACALO", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "EBR2604155F0", "name": "ETERNAL BRANDS", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "fisica" },
+      { "rfc": "ZACE860205L89", "name": "ESTHER ZAGA CREDI", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "fisica" },
+      { "rfc": "FLM230227K60", "name": "FC LLAVE EN MANO SC", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "FPE190220LY8", "name": "FCARDOSO PLANEACION ESTRATEGICA SA DE CV", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "FFT151013HN2", "name": "FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "GAT121025DJA", "name": "GES & TLC BIOTECNOLOGIA", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "GDB200407I49", "name": "GRUPO DISTRIBUIDOR BRONTO", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "GMK220531U66", "name": "GRUPO MEDICO KONA SC", "regime": "", "manager": "JAVIER", "lead": "MARTHA", "dueDay": 17, "category": "externa" },
+      { "rfc": "HPP170308JP8", "name": "HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "IAU25110653A", "name": "IFSE ACTIVOS 1", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "INC950102V40", "name": "INCORADA", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "IVI250220A54", "name": "INSTITUTO DE VITALIDAD INTEGRAL SA DE CV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "MEFJ8810023E4", "name": "JAQUELINE MESCHOULAM FARJI", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "GAMJ981112993", "name": "JERONIMO GARCIA-COLIN MURILLO", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "fisica" },
+      { "rfc": "SETJ870219V43", "name": "JOSÉ SEVILLA TREVES", "regime": "", "manager": "", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "KIN230807IC8", "name": "KANDII INVERSIONES S DE RL DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "externa" },
+      { "rfc": "KDE231219FD0", "name": "KUBO DIGITAL ENTERPRISES SA DE CV", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "KDI160610N50", "name": "KUBO DIGITAL S DE RL DE CV", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "LCE230109QD3", "name": "LANE8 CONSULTORIA EMPRESARIA", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "LOE260211NK9", "name": "LAW OFFICES OF EMILIO SALLEH", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "LST220401SF9", "name": "LEX SOLUCIONES PARA TU EMPRESA SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "LTP220530CG4", "name": "LIQUIDEZ PARA TU PATRIMONIO", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "LAR231129377", "name": "LOO ARRENDAMIENTO SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "CASF641001HY5", "name": "MARIA FERNANDA CARDOSO SUAREZ", "regime": "", "manager": "DIEGO", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "GOMS930908TX8", "name": "MARIA SARA GODINEZ MARTINEZ", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "TOCM930805U60", "name": "MATIAS MANUEL TORRES CONTRERAS", "regime": "", "manager": "", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "LEMA851028RT1", "name": "MAURO FEDERICO L' ESTRANGE", "regime": "", "manager": "JAVIER", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "DISM850606HI5", "name": "MICHELLE LEA DICKTER SARFATI", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "GICN780826P13", "name": "NICOLAS GIRALDO CALLE", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "OVC260204PK9", "name": "OZORA VC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "PAG200417AU2", "name": "PANADERIA AJLA GOURMET SADECV", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "PEN1405134S7", "name": "PARAGOT ENTERTAINMENT", "regime": "", "manager": "JAVIER", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "SEPA741202HN5", "name": "PASCAL SFEIR", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "fisica" },
+      { "rfc": "PFI210816DX5", "name": "PLATINUM FIX", "regime": "", "manager": "JAVIER", "lead": "MARTHA", "dueDay": 17, "category": "externa" },
+      { "rfc": "QCO110621C40", "name": "QUE COSAS S.A. DE C.V.", "regime": "", "manager": "JAVIER", "lead": "MARTHA", "dueDay": 17, "category": "externa" },
+      { "rfc": "ZACR910130AP7", "name": "RAFAEL ZAGA CREDI", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "fisica" },
+      { "rfc": "ZURO810813UL5", "name": "RODRIGO ANIBAL ZUBELDIA", "regime": "", "manager": "DIEGO", "lead": "", "dueDay": 17, "category": "fisica" },
+      { "rfc": "ROM220308MH0", "name": "ROMINET SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "DAAR4101091W2", "name": "RAMON GILBERTO DAVILA ACUÑA", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "fisica" },
+      { "rfc": "MEFS9204148H2", "name": "SAMUEL MESCHOULAM FARJI", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "fisica" },
+      { "rfc": "SMS170707HA6", "name": "SANTIAGO, MESCHOULAM, SOLORIO", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "SGR250725UV1", "name": "SMARTDOCS GROUP SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "SPN240506RR6", "name": "SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "SOS240306Q81", "name": "SOLUCIONES OPUS SOLUM S DE RL DE CV", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "LOAS790322G15", "name": "SONIA LOPEZ ALVAREZ", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "SBR260512MC1", "name": "SUSY BRANDS SAPI DE CV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "TEM240307M33", "name": "T-ACCES EMPRESARIAL SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "TAL160615GG5", "name": "TALENTRIA SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "TAO2112216H8", "name": "TECNOLOGIA AVANZADA EN ORTOPEDIA", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "TME2503193B4", "name": "TENSEC MEXICO", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "TRC240307AV4", "name": "THOT RG CONSULTING SC", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "THO2311233X9", "name": "TIMSHELL HOSPITALITY SA DE CV", "regime": "", "manager": "JAVIER", "lead": "RAQUEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "TAC041008J6A", "name": "TOMPHSON ASSET CONTROL", "regime": "", "manager": "JAVIER", "lead": "MARTHA", "dueDay": 17, "category": "externa" },
+      { "rfc": "TRE191023IMA", "name": "TREZORART", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "interna" },
+      { "rfc": "BEVA8810108X9", "name": "VADIM BEYGELMAN", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "VIR250130SQA", "name": "VIRALVAULT S A P I DECV", "regime": "", "manager": "DIEGO", "lead": "DANIEL", "dueDay": 17, "category": "externa" },
+      { "rfc": "WAK211019HG9", "name": "WAKEUPPROFESIONAL", "regime": "", "manager": "DIEGO", "lead": "YULI", "dueDay": 17, "category": "externa" },
+      { "rfc": "TAYA830124T16", "name": "YARONG TANG", "regime": "", "manager": "CARLOS", "lead": "ANDREA", "dueDay": 17, "category": "fisica" },
+      { "rfc": "SANY830412MWA", "name": "YOLI SANCHEZ NEYOY", "regime": "", "manager": "", "lead": "", "dueDay": 17, "category": "fisica" }
+    ];
 
-    // records[period][rfc][obligationKey]
     let records = {};
 
     function getTodayIso() {
@@ -1611,7 +961,7 @@
       const category = document.getElementById('category-select')?.value || 'ALL';
       const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
 
-      return companies.slice().sort((a,b)=>a.name.localeCompare(b.name,'es')).filter(c => {
+      return companies.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).filter(c => {
         if (selectedCompanyRfc !== 'ALL' && c.rfc !== selectedCompanyRfc) return false;
         if (mgr !== 'ALL' && (c.manager || '') !== mgr) return false;
         if (lead !== 'ALL' && (c.lead || '') !== lead) return false;
@@ -1666,8 +1016,6 @@
         });
 
         const isSelected = activeObligationFilter === ob.key;
-        const totalCount = baseList.length * periods.length;
-        const doneCount = totalCount - missingCount;
         const cardStyle = missingCount === 0
           ? 'border-emerald-400 bg-gradient-to-br from-emerald-100 to-teal-50 shadow-[0_8px_24px_rgba(16,185,129,0.25)]'
           : isSelected
@@ -1824,9 +1172,9 @@
 
       const hasCaptureLineWithDate = (item) => {
         if (!item || item.notObligated) return false;
-        const hasLine = Boolean(item.captureLine && item.captureLine.trim());
+        const hasLineOrAmount = Boolean((item.captureLine && item.captureLine.trim()) || Number(item.amount || 0) > 0);
         const hasExplicitDate = Boolean((item.dueDate && item.dueDate.trim()) || (item.paymentDate && item.paymentDate.trim()));
-        return hasLine && hasExplicitDate;
+        return hasLineOrAmount && hasExplicitDate;
       };
 
       filteredCompanies.forEach(c => {
@@ -1888,11 +1236,12 @@
 
     window.ctcRemoveCompany = function (rfc) {
       const c = companies.find(x => x.rfc === rfc);
-      if (!c || !window.confirm(`¿Quitar a ${c.name} (${rfc}) del tablero?`)) return;
+      if (!c) return;
       companies = companies.filter(x => x.rfc !== rfc);
       renderAll();
-      showToast('Empresa quitada del tablero');
+      showToast(`Empresa ${c.name} (${rfc}) quitada del tablero`);
     };
+
     function renderBoard() {
       const wrapper = document.getElementById('board-table-wrapper');
       const titleEl = document.getElementById('board-title');
@@ -1944,7 +1293,7 @@
                     const folioText = item.folio ? (obMeta.key === 'imss' ? `Folio SUA: ${escapeHtml(item.folio)}` : obMeta.key === 'isn' ? `FOLIO: ${escapeHtml(item.folio)}` : escapeHtml(item.folio)) : 'PRESENTADA';
                     return `
                       <td class="py-2.5 px-2 text-center">
-                        <button type="button" onclick="openDetailModal('${c.rfc}', '${m}')" class="font-bold text-blue-700 hover:underline cursor-pointer">
+                        <button type="button" onclick="openAcuseViewer('${c.rfc}', '${m}', '${obMeta.key}')" title="Clic para abrir el acuse PDF/XML" class="font-bold text-blue-700 hover:underline cursor-pointer">
                           ${folioText}
                         </button>
                       </td>
@@ -2025,7 +1374,7 @@
                   const folioSub = item?.folio ? `<div class="text-[10px] text-emerald-700 truncate max-w-[110px] mx-auto">${escapeHtml(item.folio)}</div>` : '';
                   return `
                     <td class="py-2.5 px-2 text-center">
-                      <button type="button" onclick="openDetailModal('${c.rfc}', '${activePeriodForModal}')" class="w-full px-2.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold cursor-pointer">
+                      <button type="button" onclick="openAcuseViewer('${c.rfc}', '${activePeriodForModal}', '${ob.key}')" title="Clic para abrir el acuse" class="w-full px-2.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold cursor-pointer">
                         <div>✔ ${statusTxt}</div>
                         ${folioSub}
                       </button>
@@ -2036,7 +1385,7 @@
                 if (pendingPay) {
                   return `
                     <td class="py-2.5 px-2 text-center">
-                      <button type="button" onclick="openDetailModal('${c.rfc}', '${activePeriodForModal}')" class="w-full px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 font-extrabold cursor-pointer">
+                      <button type="button" onclick="openAcuseViewer('${c.rfc}', '${activePeriodForModal}', '${ob.key}')" title="Clic para ver el acuse de ${ob.short}" class="w-full px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 font-extrabold cursor-pointer">
                         <div>$ Falta Pago</div>
                         <div class="text-[10px] font-semibold text-rose-700">${formatMoney(item?.amount || 0)}</div>
                       </button>
@@ -2093,7 +1442,6 @@
       renderBoard();
     }
 
-    // Modal de Detalle / Captura
     function openDetailModal(rfc, period) {
       const cmp = companies.find(c => c.rfc === rfc);
       if (!cmp) return;
@@ -2285,7 +1633,6 @@
       if (rfc) openCompanyModal(rfc);
     }
 
-    // Modal de Empresa / CSF
     function renderCompanyObligationsCheckboxes(disabledKeys = []) {
       const box = document.getElementById('cmp-obligations-list');
       if (!box) return;
@@ -2401,14 +1748,12 @@
       const raw = await extractFileText(file);
       const clean = raw.replace(/\s+/g, ' ').trim();
 
-      // Extraer RFC (evitando etiquetas o folios largos)
       const rfcCandidates = [...clean.matchAll(/\b([A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3})\b/g)].map(m => m[1].toUpperCase());
       const rfcMatch = rfcCandidates.find(r => !r.startsWith('CURP') && !r.startsWith('RFC'));
       if (rfcMatch) {
         document.getElementById('cmp-rfc').value = rfcMatch;
       }
 
-      // Buscar Razón Social / Denominación (persona moral) o Nombre(s) + Apellidos (persona física)
       let extractedName = '';
       const moralMatch = clean.match(
         /(?:Denominaci[oó]n\s*o\s*Raz[oó]n\s*Social|Raz[oó]n\s*Social|Denominaci[oó]n)[:\s]+([A-Z0-9ÁÉÍÓÚÑ&.,()\-+' ]{3,120}?)(?=\s+(?:R[eé]gimen\s+Capital|R[eé]gimen\s+Fiscal|R[eé]gimen|RFC|CURP|Fecha\s+de\s+inicio|Situaci[oó]n\s+del\s+contribuyente|Datos\s+de\s+ubicaci[oó]n|C[oó]digo\s+Postal|Nombre\s*\(s\)|Primer\s+Apellido))/i
@@ -2436,14 +1781,6 @@
         }
       }
 
-      // Extraer Régimen Fiscal con múltiples patrones de CSF
-      const regimePatterns = [
-        /(R[eé]gimen\s+(?:General\s+de\s+Ley\s+Personas\s+Morales|Simplificado\s+de\s+Confianza|de\s+las\s+Personas\s+F[ií]sicas\s+con\s+Actividades\s+Empresariales\s+y\s+Profesionales|de\s+Arrendamiento|de\s+Sueldos\s+y\s+Salarios\s+e\s+Ingresos\s+Asimilados\s+a\s+Salarios|de\s+Incorporaci[oó]n\s+Fiscal|de\s+las\s+Personas\s+Morales\s+con\s+Fines\s+no\s+Lucrativos|Coordinados|Opcional\s+para\s+Grupos\s+de\s+Sociedades)[A-Za-zÁÉÍÓÚÑáéíóúñ ,().-]{0,45}?)(?=\s+(?:Fecha\s+de\s+alta|Obligaciones|Entidad\s+Federativa|C[oó]digo\s+Postal|Domicilio|Fecha\s+de\s+inicio|$))/i,
-        /(?:R[eé]gimen\s+Fiscal|R[eé]gimen)[:\s]+(R[eé]gimen\s+[A-Za-zÁÉÍÓÚÑáéíóúñ ,().-]{6,95}?)(?=\s+(?:Fecha\s+de\s+alta|Obligaciones|Entidad\s+Federativa|C[oó]digo\s+Postal|Domicilio|$))/i,
-        /(?:R[eé]gimen\s+Fiscal|R[eé]gimen)[:\s]+([A-Za-zÁÉÍÓÚÑáéíóúñ ,().-]{6,95}?)(?=\s+(?:Fecha\s+de\s+alta|Obligaciones|Entidad\s+Federativa|C[oó]digo\s+Postal|Domicilio|$))/i
-      ];
-
-      // CSF en tabla: «Régimen | Fecha de alta» y abajo el nombre; buscar regímenes conocidos en todo el texto.
       const knownRegimes = [
         'Régimen General de Ley Personas Morales',
         'Régimen Simplificado de Confianza',
@@ -2462,53 +1799,12 @@
       ];
       const stripAccents = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const cleanNoAccents = stripAccents(clean);
-      const foundRegime = knownRegimes.find((r) => cleanNoAccents.includes(stripAccents(r).replace(/^regimen /, 'regimen ')) || cleanNoAccents.includes(stripAccents(r)));
-      let regimeSet = false;
-      if (foundRegime) { document.getElementById('cmp-regime').value = foundRegime; regimeSet = true; }
-      if (!regimeSet) {
-        const keywordRegimes = [
-          ['general de ley', 'Régimen General de Ley Personas Morales'],
-          ['simplificado de confianza', 'Régimen Simplificado de Confianza'],
-          ['plataformas tecnologicas', 'Régimen de Actividades Empresariales con ingresos a través de Plataformas Tecnológicas'],
-          ['actividades empresariales', 'Régimen de las Personas Físicas con Actividades Empresariales y Profesionales'],
-          ['sueldos y salarios', 'Régimen de Sueldos y Salarios e Ingresos Asimilados a Salarios'],
-          ['incorporacion fiscal', 'Régimen de Incorporación Fiscal'],
-          ['fines no lucrativos', 'Régimen de las Personas Morales con Fines no Lucrativos'],
-          ['arrendamiento', 'Régimen de Arrendamiento'],
-          ['coordinados', 'Régimen de Coordinados'],
-          ['sin obligaciones', 'Sin obligaciones fiscales']
-        ];
-        const hit = keywordRegimes.find(([k]) => cleanNoAccents.includes(k));
-        if (hit) { document.getElementById('cmp-regime').value = hit[1]; regimeSet = true; }
-      }
-      for (const rx of regimeSet ? [] : regimePatterns) {
-        const m = clean.match(rx);
-        if (m && m[1]) {
-          const val = m[1]
-            .replace(/\b(?:Capital|Fecha\s+de\s+alta|Obligaciones)\b.*$/i, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-          if (val.length >= 6 && !/^(?:Capital|Fiscal)$/i.test(val)) {
-            document.getElementById('cmp-regime').value = val;
-            break;
-          }
-        }
+      const foundRegime = knownRegimes.find((r) => cleanNoAccents.includes(stripAccents(r)));
+      if (foundRegime) {
+        document.getElementById('cmp-regime').value = foundRegime;
       }
 
-      // Calcular / extraer Día Base Vencimiento SAT (17 por defecto o según dígito/fecha si aparece)
-      let dueDayVal = 17;
-      const dueDayExplicit = clean.match(/(?:D[ií]a\s+(?:de\s+)?vencimiento|Vencimiento\s+SAT)[:\s]*(\d{1,2})/i);
-      if (dueDayExplicit) {
-        const dNum = Number(dueDayExplicit[1]);
-        if (dNum >= 1 && dNum <= 31) dueDayVal = dNum;
-      } else if (rfcMatch) {
-        // En reglas prácticas de vencimiento mensual del SAT, el día base suele ser 17 (o ajustado por regla del 6to carácter si aplica)
-        const sixthChar = rfcMatch.length === 13 ? rfcMatch[5] : rfcMatch[4];
-        if (/\d/.test(sixthChar)) {
-          dueDayVal = 17;
-        }
-      }
-      document.getElementById('cmp-due-day').value = dueDayVal;
+      document.getElementById('cmp-due-day').value = 17;
 
       const lower = clean.toLowerCase();
       const autoDisabled = [];
@@ -2531,7 +1827,6 @@
       showToast('Datos de CSF extraídos');
     }
 
-    // Lectura de archivos PDF / XML / TXT
     async function extractFileText(file) {
       const lower = (file.name || '').toLowerCase();
       if (lower.endsWith('.pdf') && window.pdfjsLib) {
@@ -2606,7 +1901,8 @@
 
     function parseReceiptData(rawText, fileName, expectedKey) {
       const clean = (rawText || '').replace(/\s+/g, ' ').trim();
-      const rfcHyphen = clean.match(/\b([A-Z&Ñ]{3,4})-(\d{6})-([A-Z0-9]{3})\b/); const rfcMatch = rfcHyphen ? [null, rfcHyphen[1]+rfcHyphen[2]+rfcHyphen[3]] : clean.match(/\b([A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3})\b/);
+      const rfcHyphen = clean.match(/\b([A-Z&Ñ]{3,4})-(\d{6})-([A-Z0-9]{3})\b/);
+      const rfcMatch = rfcHyphen ? [null, rfcHyphen[1] + rfcHyphen[2] + rfcHyphen[3]] : clean.match(/\b([A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3})\b/);
       const rfc = rfcMatch ? rfcMatch[1].toUpperCase() : 'AFA2407123L1';
 
       const folioPatterns = [
@@ -2725,6 +2021,13 @@
 
         const resolvedFolio = parsed.folio || prev.folio || '';
 
+        if (window.ctcSaveAcuseBlob) {
+          await window.ctcSaveAcuseBlob(`${parsed.rfc}::${parsed.period}::${parsed.obKey}`, file);
+          if (resolvedFolio) {
+            await window.ctcSaveAcuseBlob(`FOLIO::${resolvedFolio}`, file);
+          }
+        }
+
         rec[parsed.obKey] = {
           ...prev,
           folio: resolvedFolio,
@@ -2797,7 +2100,6 @@
       document.getElementById('receipts-feedback')?.classList.add('hidden');
     }
 
-    // Exportaciones y respaldos
     function exportMainExcel() {
       if (!window.XLSX) return;
       const rows = [];
@@ -2984,52 +2286,229 @@
         .replace(/"/g, '&quot;');
     }
 
-    // Inicialización
+    function ctcExportCsv() {
+      const rows = [...document.querySelectorAll('#board-table-wrapper table tr')].map(tr =>
+        [...tr.querySelectorAll('th,td')].map(c => '"' + c.innerText.replace(/"/g, '""').trim() + '"').join(',')
+      );
+      if (!rows.length) {
+        showToast('Todavía no hay registros en el tablero para exportar.');
+        return;
+      }
+      const blob = new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'control-obligaciones-ctc.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        document.getElementById('search-input')?.focus();
+      }
+    });
+
+    // Almacenamiento IndexedDB y Visor de Acuses al hacer clic en el número de operación
+    (function () {
+      const DB = 'CTC_Acuses_Files_2026', STORE = 'files';
+      let ctx = null;
+
+      function openDB() {
+        return new Promise(res => {
+          if (!window.indexedDB) return res(null);
+          const r = indexedDB.open(DB, 1);
+          r.onupgradeneeded = e => {
+            if (!e.target.result.objectStoreNames.contains(STORE)) e.target.result.createObjectStore(STORE);
+          };
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => res(null);
+        });
+      }
+
+      window.ctcSaveAcuseBlob = async (key, file) => {
+        const db = await openDB();
+        if (!db || !file) return;
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put({ name: file.name, type: file.type, blob: file }, key);
+      };
+
+      window.ctcGetAcuseBlob = async (key) => {
+        const db = await openDB();
+        if (!db) return null;
+        return new Promise(res => {
+          const tx = db.transaction(STORE, 'readonly');
+          const r = tx.objectStore(STORE).get(key);
+          r.onsuccess = () => res(r.result || null);
+          r.onerror = () => res(null);
+        });
+      };
+
+      window.openAcuseViewer = async (rfc, period, obKey) => {
+        ctx = { rfc, period, obKey };
+        const rec = ensureRecord(rfc, period)[obKey] || {};
+        const obMeta = OBLIGATIONS.find(o => o.key === obKey) || { short: obKey };
+        document.getElementById('ctc-acuse-modal-title').textContent = `${rfc} · ${MONTHS_ES[period]} ${currentExerciseYear} · ${obMeta.short}${rec.folio ? ' · Op: ' + rec.folio : ''}`;
+        document.getElementById('ctc-acuse-edit-btn').onclick = () => {
+          closeAcuseViewer();
+          openDetailModal(rfc, period);
+        };
+        const body = document.getElementById('ctc-acuse-modal-body');
+        const dl = document.getElementById('ctc-acuse-download-btn');
+        dl.classList.add('hidden');
+        body.innerHTML = '<p class="text-xs text-slate-600 font-medium">Cargando acuse...</p>';
+        document.getElementById('ctc-acuse-modal').classList.remove('hidden');
+
+        let entry = await window.ctcGetAcuseBlob(`${rfc}::${period}::${obKey}`);
+        if (!entry && rec.folio) entry = await window.ctcGetAcuseBlob(`FOLIO::${rec.folio}`);
+
+        if (!entry || !entry.blob) {
+          body.innerHTML = `
+            <div class="text-center max-w-md p-6 bg-white rounded-2xl border border-slate-200">
+              <div class="text-3xl mb-2">📄</div>
+              <p class="text-sm font-bold text-slate-800">Folio / Operación: ${escapeHtml(rec.folio || 'Sin folio')}</p>
+              <p class="text-xs text-slate-500 mt-1">
+                No se encontró el archivo PDF/XML guardado en este navegador. Usa <b>"Subir / Reemplazar PDF o XML"</b> abajo para vincularlo y abrirlo siempre con un clic.
+              </p>
+            </div>`;
+          return;
+        }
+        const url = URL.createObjectURL(entry.blob);
+        dl.href = url;
+        dl.download = entry.name || `Acuse_${rfc}_${period}.pdf`;
+        dl.classList.remove('hidden');
+        if ((entry.type || '').includes('pdf') || /\.pdf$/i.test(entry.name || '')) {
+          // Renderizar PDF con PDF.js en <canvas> para evitar el bloqueo de Chrome en <iframe>
+          if (window.pdfjsLib) {
+            try {
+              const buf = await entry.blob.arrayBuffer();
+              const pdfDoc = await window.pdfjsLib.getDocument({ data: buf }).promise;
+              body.innerHTML = '';
+              const pagesWrap = document.createElement('div');
+              pagesWrap.className = 'w-full flex flex-col items-center gap-4 py-2';
+              body.appendChild(pagesWrap);
+              body.scrollTop = 0;
+
+              for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1.25 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                canvas.className = 'w-full max-w-[780px] h-auto rounded-lg shadow-md border border-slate-300 bg-white';
+                pagesWrap.appendChild(canvas);
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+              }
+              body.scrollTop = 0;
+            } catch (err) {
+              body.innerHTML = `
+                <div class="text-center max-w-md p-6 bg-white rounded-2xl border border-slate-200 space-y-3">
+                  <div class="text-3xl">📄</div>
+                  <p class="text-sm font-bold text-slate-800">${escapeHtml(entry.name || 'Acuse.pdf')}</p>
+                  <p class="text-xs text-slate-500">No se pudo previsualizar aquí, pero puedes descargarlo o abrirlo en una pestaña nueva.</p>
+                  <a href="${url}" target="_blank" rel="noopener" class="inline-block px-4 py-2 rounded-xl text-xs font-bold bg-ctc-800 hover:bg-ctc-900 text-white">Abrir PDF en pestaña nueva</a>
+                </div>`;
+            }
+          } else {
+            body.innerHTML = `<iframe src="${url}" class="w-full h-[60vh] rounded-xl border border-slate-300 bg-white"></iframe>`;
+          }
+        } else {
+          const txt = await entry.blob.text();
+          body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-xs whitespace-pre-wrap">${escapeHtml(txt)}</pre>`;
+        }
+      };
+
+      window.closeAcuseViewer = () => document.getElementById('ctc-acuse-modal').classList.add('hidden');
+
+      window.handleAttachAcuseInViewer = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !ctx) return;
+        await window.ctcSaveAcuseBlob(`${ctx.rfc}::${ctx.period}::${ctx.obKey}`, file);
+        const rec = ensureRecord(ctx.rfc, ctx.period)[ctx.obKey];
+        if (rec) {
+          rec.fileName = file.name;
+          if (rec.folio) await window.ctcSaveAcuseBlob(`FOLIO::${rec.folio}`, file);
+        }
+        e.target.value = '';
+        openAcuseViewer(ctx.rfc, ctx.period, ctx.obKey);
+      };
+    })();
+
+    // Inicialización y barras horizontales sincronizadas
     window.addEventListener('DOMContentLoaded', () => {
       populatePeriodSelect();
       renderAll();
+
+      const w = document.getElementById('board-table-wrapper');
+      const t = document.getElementById('board-top-scroll');
+      const inner = document.getElementById('board-top-scroll-inner');
+      const dock = document.getElementById('ctc-fixed-hscroll-bar');
+      const dt = document.getElementById('ctc-fixed-hscroll-track');
+      const di = document.getElementById('ctc-fixed-hscroll-inner');
+
+      if (w) {
+        let down = false, startX = 0, sl = 0;
+        w.addEventListener('mousedown', e => { down = true; startX = e.pageX; sl = w.scrollLeft; w.style.cursor = 'grabbing'; });
+        window.addEventListener('mouseup', () => { down = false; w.style.cursor = 'grab'; });
+        w.addEventListener('mousemove', e => { if (down) w.scrollLeft = sl - (e.pageX - startX); });
+        w.addEventListener('click', e => {
+          const tr = e.target.closest('tr');
+          if (!tr || !tr.querySelector('td')) return;
+          w.querySelectorAll('tr.ctc-selected').forEach(r => r.classList.remove('ctc-selected'));
+          tr.classList.add('ctc-selected');
+          const first = tr.querySelector('td');
+          const m = first.innerText.match(/\b[A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3}\b/);
+          if (m && !first.querySelector('.ctc-edit-btn')) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ctc-edit-btn';
+            b.textContent = '✎ Editar';
+            b.title = 'Editar empresa ' + m[0];
+            b.onclick = ev => { ev.stopPropagation(); openCompanyModal(m[0]); };
+            first.appendChild(b);
+          }
+        });
+      }
+
+      if (w && t) {
+        const fit = () => {
+          const table = w.querySelector('table');
+          const contentWidth = Math.max(w.scrollWidth, table ? table.scrollWidth : 0);
+          inner.style.width = contentWidth + 'px';
+          if (di) di.style.width = contentWidth + 'px';
+          if (dock) {
+            const needsScroll = contentWidth > w.clientWidth + 2;
+            dock.style.display = needsScroll ? 'flex' : 'none';
+            if (needsScroll && dt) dt.scrollLeft = w.scrollLeft;
+          }
+        };
+        new MutationObserver(fit).observe(w, { childList: true, subtree: true });
+        window.addEventListener('resize', fit);
+        window.addEventListener('scroll', fit, { passive: true });
+        setInterval(fit, 500);
+        fit();
+        let lock = false;
+        const sync = (from, toA, toB) => {
+          if (lock) return;
+          lock = true;
+          if (toA) toA.scrollLeft = from.scrollLeft;
+          if (toB) toB.scrollLeft = from.scrollLeft;
+          lock = false;
+        };
+        t.addEventListener('scroll', () => sync(t, w, dt));
+        w.addEventListener('scroll', () => sync(w, t, dt));
+        if (dt) {
+          dt.addEventListener('scroll', () => sync(dt, w, t));
+          dt.addEventListener('wheel', e => {
+            if (Math.abs(e.deltaY) > 0) {
+              e.preventDefault();
+              w.scrollLeft += e.deltaY;
+              dt.scrollLeft = w.scrollLeft;
+            }
+          }, { passive: false });
+        }
+      }
     });
   </script>
-
-<style>@media(max-width:640px){body{overflow-x:hidden}table{font-size:12px}}@media print{.ctc-tools{display:none!important}}</style>
-<script>
-function ctcExportCsv(){const rows=[...document.querySelectorAll('#board-table-wrapper table tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(c=>'"'+c.innerText.replace(/"/g,'""').trim()+'"').join(','));if(!rows.length){alert('Todavía no hay registros en el tablero para exportar.');return;}const blob=new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='control-obligaciones-ctc.csv';a.click();URL.revokeObjectURL(a.href);}
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();document.getElementById('search-input')?.focus();}});
-</script>
-
-<style>#board-table-wrapper{overflow-x:scroll!important;cursor:grab;scrollbar-width:auto}#board-table-wrapper::-webkit-scrollbar{height:14px}#board-table-wrapper::-webkit-scrollbar-thumb{background:#7c3aed;border-radius:999px}tr.ctc-selected td{background:linear-gradient(90deg,#f5f3ff,#ecfdf5)!important}tr.ctc-selected td:first-child{box-shadow:inset 5px 0 0 #7c3aed;border-radius:14px 0 0 14px}tr.ctc-selected td:last-child{border-radius:0 14px 14px 0}</style>
-<script>
-document.addEventListener('DOMContentLoaded',()=>{
- const w=document.getElementById('board-table-wrapper'); if(!w) return;
- let down=false,startX=0,sl=0;
- w.addEventListener('mousedown',e=>{down=true;startX=e.pageX;sl=w.scrollLeft;w.style.cursor='grabbing';});
- window.addEventListener('mouseup',()=>{down=false;w.style.cursor='grab';});
- w.addEventListener('mousemove',e=>{if(down) w.scrollLeft=sl-(e.pageX-startX);});
- w.addEventListener('click',e=>{
-   const tr=e.target.closest('tr'); if(!tr||!tr.querySelector('td')) return;
-   w.querySelectorAll('tr.ctc-selected').forEach(r=>r.classList.remove('ctc-selected'));
-   tr.classList.add('ctc-selected');
-   const first=tr.querySelector('td'); const m=first.innerText.match(/\b[A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3}\b/);
-   if(m && !first.querySelector('.ctc-remove')){
-     const b=document.createElement('button'); b.className='ctc-remove'; b.textContent='✕ Quitar de aquí';
-     b.style.cssText='display:block;margin-top:6px;background:#dc2626;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer';
-     b.onclick=ev=>{ev.stopPropagation(); window.ctcRemoveCompany && window.ctcRemoveCompany(m[0]);};
-     first.appendChild(b);
-   }
- });
-});
-</script>
-
-<script>
-document.addEventListener('DOMContentLoaded',()=>{
- const w=document.getElementById('board-table-wrapper'), t=document.getElementById('board-top-scroll'), inner=document.getElementById('board-top-scroll-inner');
- if(!w||!t) return;
- const fit=()=>{inner.style.width=w.scrollWidth+'px';};
- new MutationObserver(fit).observe(w,{childList:true,subtree:true}); fit();
- let lock=false;
- t.addEventListener('scroll',()=>{if(lock)return;lock=true;w.scrollLeft=t.scrollLeft;lock=false;});
- w.addEventListener('scroll',()=>{if(lock)return;lock=true;t.scrollLeft=w.scrollLeft;lock=false;});
-});
-</script>
 </body>
 </html>
