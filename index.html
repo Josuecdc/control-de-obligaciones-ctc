@@ -870,14 +870,31 @@
       const cmpSel = document.getElementById('company-select');
       const mgrSel = document.getElementById('manager-select');
       const leadSel = document.getElementById('lead-select');
+      const category = document.getElementById('category-select')?.value || 'ALL';
+
+      const companiesByCategory = companies.filter(c => {
+        if (category === 'ALL') return true;
+        return (c.category || (c.rfc.length === 13 ? 'fisica' : 'externa')) === category;
+      });
 
       if (cmpSel) {
-        const sorted = [...companies].sort((a, b) => (a.name || a.rfc).localeCompare(b.name || b.rfc));
+        const sorted = [...companiesByCategory].sort((a, b) => (a.name || a.rfc).localeCompare(b.name || b.rfc));
+        const categoryLabels = {
+          ALL: 'Todas las Empresas',
+          externa: 'Todas las Externas',
+          interna: 'Todas las Internas',
+          fisica: 'Todas las Personas Físicas'
+        };
+        const label = categoryLabels[category] || 'Todas las Empresas';
         cmpSel.innerHTML = [
-          `<option value="ALL">Todas las Empresas (${companies.length})</option>`,
+          `<option value="ALL">${label} (${sorted.length})</option>`,
           ...sorted.map(c => `<option value="${c.rfc}">${escapeHtml(c.name)} (${escapeHtml(c.rfc)})</option>`)
         ].join('');
-        cmpSel.value = selectedCompanyRfc && (selectedCompanyRfc === 'ALL' || companies.some(c => c.rfc === selectedCompanyRfc))
+
+        if (selectedCompanyRfc && selectedCompanyRfc !== 'ALL' && !companiesByCategory.some(c => c.rfc === selectedCompanyRfc)) {
+          selectedCompanyRfc = 'ALL';
+        }
+        cmpSel.value = selectedCompanyRfc && (selectedCompanyRfc === 'ALL' || companiesByCategory.some(c => c.rfc === selectedCompanyRfc))
           ? selectedCompanyRfc
           : 'ALL';
       }
