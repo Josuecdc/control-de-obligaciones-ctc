@@ -225,10 +225,6 @@
               <span class="w-2 h-2 rounded-full bg-purple-600"></span>
             </div>
             <div id="cal-sua-isn-dates" class="flex flex-wrap gap-1.5 text-[11px] text-purple-700/80 italic">Sin líneas de captura con fecha en este periodo</div>
-            <label class="inline-flex items-center justify-center w-full px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10px] font-bold cursor-pointer transition">
-              + Subir SUA / ISN
-              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files); this.value='';" />
-            </label>
           </div>
           <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
             <div class="flex items-center justify-between">
@@ -236,10 +232,6 @@
               <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
             </div>
             <div id="cal-sat-dates" class="flex flex-wrap gap-1.5 text-[11px] text-emerald-700/80 italic">Sin líneas de captura con fecha en este periodo</div>
-            <label class="inline-flex items-center justify-center w-full px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer transition">
-              + Subir Acuse SAT
-              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, 'sat'); this.value='';" />
-            </label>
           </div>
         </div>
       </aside>
@@ -1124,8 +1116,13 @@
       });
 
       if (calSua) {
-        calSua.innerHTML = suaDates.size
-          ? Array.from(suaDates).map(d => `<span class="px-2 py-0.5 rounded-full bg-white border border-purple-300 text-purple-900 font-bold text-[11px]">*${escapeHtml(d)}</span>`).join('')
+        const sortedSua = Array.from(suaDates).sort((a, b) => {
+          const [da, ma, ya] = a.split('/').map(Number);
+          const [db, mb, yb] = b.split('/').map(Number);
+          return new Date(yb, mb - 1, db) - new Date(ya, ma - 1, da);
+        });
+        calSua.innerHTML = sortedSua.length
+          ? `<span class="px-2 py-0.5 rounded-full bg-white border border-purple-300 text-purple-900 font-bold text-[11px]">*${escapeHtml(sortedSua[0])}</span>`
           : 'Sin líneas de captura con fecha en este periodo';
       }
       if (calSat) {
@@ -1560,38 +1557,28 @@
           if (!matchedComp) continue;
 
           // Detecta obligación automáticamente leyendo el contenido del archivo
-          let obKey = 'sat';
-          const isSua = /SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|IMSS/.test(upper);
-          const isIsn = /ISN|IMPUESTO\s+SOBRE\s+N[ÓO]MINAS|SOBRE\s+NOMINAS|TRABAJADORES\s+GRAVADOS|REMUNERACIONES\s+GRAVADAS|FORMATO\s+M[ÚU]LTIPLE\s+DE\s+PAGO\s+A\s+LA\s+TESORER[ÍI]A|TESORER[ÍI]A|FINANZAS/.test(upper);
-          if (isSua) obKey = 'imss';
-          else if (isIsn) obKey = 'isn';
-          else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
-          else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
-          else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
-          else if (forcedObKey) obKey = forcedObKey;
+          let obKey = forcedObKey || 'sat';
+          const isSua = /SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|CEDULA\s+DE\s+DETERMINACION/.test(upper);
+          const isIsn = /IMPUESTO\s+SOBRE\s+N[ÓO]MINAS|SOBRE\s+NOMINAS|FORMATO\s+M[ÚU]LTIPLE\s+DE\s+PAGO\s+A\s+LA\s+TESORER[ÍI]A|TRABAJADORES\s+GRAVADOS|REMUNERACIONES\s+GRAVADAS/.test(upper);
+          if (!forcedObKey) {
+            if (isSua) obKey = 'imss';
+            else if (isIsn) obKey = 'isn';
+            else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
+            else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
+            else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
+          }
 
-          // Detecta periodo y año: SIEMPRE prioriza el "Período de la declaración"
           let period = activePeriod;
           let year = currentExerciseYear;
-          const periodLabelMatch = upper.match(/PER[ÍI]ODO\s+(?:DE\s+LA\s+DECLARACI[ÓO]N|QUE\s+COMPRENDE)?[:\s]*(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b/);
-          const yyyyMm = upper.match(/PERIODO[:\s]*(202[4-9]|203\d)(0[1-9]|1[0-2])\b/);
-          const mmYyyy = upper.match(/\b(0[1-9]|1[0-2])[-./_](202[4-9]|203\d)\b/);
-          if (periodLabelMatch) {
-            const found = MONTH_KEYS.find(mk => MONTHS_ES[mk].toUpperCase() === periodLabelMatch[1]);
-            if (found) period = found;
-            const yrMatch = upper.match(/EJERCICIO[:\s]*(20\d{2})/) || upper.match(/\b(202[4-9]|203\d)\b/);
-            if (yrMatch) year = yrMatch[1];
-          } else if (yyyyMm) {
-            year = yyyyMm[1];
-            period = yyyyMm[2];
-          } else if (mmYyyy) {
-            period = mmYyyy[1];
-            year = mmYyyy[2];
+          const perNumMatch = upper.match(/PERIODO[:\s]*(20\d{2})(0[1-9]|1[0-2])\b/);
+          if (perNumMatch) {
+            year = perNumMatch[1];
+            period = perNumMatch[2];
           } else {
-            const firstMonth = upper.match(/\b(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b/);
-            if (firstMonth) {
-              const found = MONTH_KEYS.find(mk => MONTHS_ES[mk].toUpperCase() === firstMonth[1]);
-              if (found) period = found;
+            const perDeclMatch = upper.match(/PER[ÍI]ODO\s+(?:DE\s+LA\s+DECLARACI[ÓO]N)?[:\s]*(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)/);
+            if (perDeclMatch) {
+              const foundMonth = MONTH_KEYS.find(m => MONTHS_ES[m].toUpperCase() === perDeclMatch[1]);
+              if (foundMonth) period = foundMonth;
             }
             const yrMatch = upper.match(/EJERCICIO[:\s]*(20\d{2})/) || upper.match(/\b(202[4-9]|203\d)\b/);
             if (yrMatch) year = yrMatch[1];
@@ -1606,10 +1593,10 @@
           let captureLine = '';
           let dueDate = '';
 
-          if (obKey === 'imss' || isSua) {
-            const suaFolio = upper.match(/FOLIO\s+SUA[:\s]*(\d{4,12})/) || upper.match(/CLAVE\s+DE\s+RECEPCI[ÓO]N[^0-9]*(\d{6,14})/);
+          if (obKey === 'imss') {
+            const suaFolio = upper.match(/FOLIO\s+SUA[\s:]*([0-9]{4,14})/) || upper.match(/CLAVE\s+DE\s+RECEPCI[ÓO]N[^0-9]*([0-9]{6,14})/) || upper.match(/FOLIO[\s:]*([0-9]{6,14})/);
             op = suaFolio ? suaFolio[1] : '';
-            const totalMatch = upper.match(/TOTAL\s+A\s+PAGAR[\s\S]{0,120}\$\s*([\d,]+\.\d{2})/g);
+            const totalMatch = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+TOTAL|SUMA\s+TOTAL)[\s\S]{0,160}\$?\s*([\d,]+\.\d{2})/g);
             if (totalMatch && totalMatch.length) {
               const last = totalMatch[totalMatch.length - 1];
               const nums = last.match(/[\d,]+\.\d{2}/g);
@@ -1619,10 +1606,10 @@
             captureLine = sipareLc ? sipareLc[1] : '';
             const flp = upper.match(/FECHA\s+L[ÍI]MITE\s+DE\s+PAGO[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = flp ? `${flp[3]}-${flp[2]}-${flp[1]}` : '';
-          } else if (obKey === 'isn' || isIsn) {
-            const isnFolio = upper.match(/FOLIO[:\s]*(\d{3,12})/);
+          } else if (obKey === 'isn') {
+            const isnFolio = upper.match(/FOLIO[\s:\-#]*([0-9]{3,14})/) || upper.match(/N[ÚU]MERO\s+DE\s+FOLIO[\s:]*([0-9]{3,14})/);
             op = isnFolio ? isnFolio[1] : '';
-            const isnTotal = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+A\s+PAGAR|MONTO\s+A\s+PAGAR|CANTIDAD\s+A\s+PAGAR)[\s\S]{0,80}\$?\s*([\d,]+\.\d{2})/);
+            const isnTotal = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+A\s+PAGAR|MONTO\s+A\s+PAGAR|CANTIDAD\s+A\s+PAGAR)[\s\S]{0,120}\$?\s*([\d,]+\.\d{2})/);
             if (isnTotal) {
               amount = parseFloat(isnTotal[1].replace(/,/g, ''));
             } else {
@@ -1632,7 +1619,7 @@
                 amount = parseFloat(lastAmt) || 0;
               }
             }
-            const isnLc = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[\s\S]{0,40}\b([A-Z0-9]{18,22})\b/);
+            const isnLc = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[\s\S]{0,50}\b([A-Z0-9]{18,22})\b/);
             captureLine = isnLc && /\d{8,}/.test(isnLc[1]) ? isnLc[1] : '';
             const vigIso = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{4}-\d{2}-\d{2})/);
             const vigDmy = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
