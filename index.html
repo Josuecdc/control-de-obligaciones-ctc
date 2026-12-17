@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Control de Obligaciones CTC — Ejercicio 2026</title>
+  <title>Control de Obligaciones CTC</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -11,137 +12,139 @@
         extend: {
           colors: {
             ctc: {
-              50: '#f5effa',
-              100: '#e9dbf4',
-              200: '#d4b8ea',
-              600: '#6b21a8',
+              950: '#18052c',
+              900: '#260944',
+              800: '#3b1166',
               700: '#531b8c',
-              800: '#3b0f68',
-              900: '#260944'
+              100: '#f3e8ff',
+              50: '#faf5ff'
             }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif']
           }
         }
       }
     };
   </script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- SheetJS (Excel Import/Export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable (Exportación de Reportes PDF con Logo CTConsultoría) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- PDF.js (Lectura y visor PDF sin bloqueo de Chrome) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-    .sticky-thead th {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background-color: #260944;
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .ctc-card-selected {
+      border-color: #531b8c !important;
+      background-color: #faf5ff !important;
+      box-shadow: 0 0 0 3px rgba(83, 27, 140, 0.14) !important;
     }
-    .sticky-col-left {
-      position: sticky;
-      left: 0;
-      z-index: 10;
-      background-color: #ffffff;
-      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.12);
-    }
-    .sticky-thead .sticky-col-left {
-      z-index: 30;
-      background-color: #260944;
-    }
-    .ctc-hscroll-track::-webkit-scrollbar { height: 12px; }
-    .ctc-hscroll-track::-webkit-scrollbar-thumb {
+    /* Barra horizontal fija inferior */
+    #fixed-hscroll-track::-webkit-scrollbar { height: 12px; }
+    #fixed-hscroll-track::-webkit-scrollbar-thumb {
       background: #531b8c;
       border-radius: 9999px;
       border: 2px solid #e2e8f0;
     }
-    .ctc-hscroll-track::-webkit-scrollbar-track {
-      background: #e2e8f0;
-      border-radius: 9999px;
-    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen pb-24">
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-20">
 
-  <!-- ENCABEZADO SUPERIOR -->
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-4 right-4 z-[100] hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border border-white/10"></div>
+
+  <!-- HEADER -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-col gap-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-ctc-900 text-white font-extrabold flex items-center justify-center text-sm shadow">
-            CT
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Control de Obligaciones CTC</h1>
-              <span id="header-year-badge" class="text-[11px] font-bold bg-ctc-50 text-ctc-800 border border-ctc-200 px-2 py-0.5 rounded-full">Ejercicio 2026</span>
-            </div>
-            <p class="text-[11px] sm:text-xs text-slate-500">Control Mensual de Obligaciones SAT, DIOT, Contabilidad Electrónica, IMSS (SUA), ISN &amp; RESICO</p>
-          </div>
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Logo Oficial CTConsultoría -->
+        <div class="flex flex-col items-center justify-center shrink-0 pr-1">
+          <svg id="ctc-official-logo-svg" viewBox="0 0 140 130" class="w-12 h-11" xmlns="http://www.w3.org/2000/svg" aria-label="CTConsultoría">
+            <path d="M 110 88 A 48 48 0 1 1 114 38" fill="none" stroke="#4B0E4E" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 96 80 A 35 35 0 1 1 70 23" fill="none" stroke="#857DA8" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 48 44 H 92 M 70 44 V 84" fill="none" stroke="#7F7F7F" stroke-width="8" stroke-linecap="round"/>
+            <text x="70" y="120" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#4B0E4E" letter-spacing="-0.2">CTConsultoría</text>
+          </svg>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="openNewCompanyModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">+ Nueva Empresa</button>
-          <button type="button" onclick="triggerExcelImport()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer transition">Importar Excel</button>
-          <button type="button" onclick="openPasteExcelModal()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer transition">📋 Pegar desde Excel</button>
-          <input type="file" id="import-excel-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="sr-only" onchange="handleImportExcel(event)" />
-          <button type="button" onclick="exportToExcel()" class="px-3 py-2 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold shadow-sm transition">Exportar Excel</button>
-          <button type="button" onclick="downloadBackupJson()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Respaldar</button>
-          <button type="button" onclick="shareDataLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">🔗 Compartir Link</button>
-          <label class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer transition">
-            Cargar Respaldo
-            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="handleImportBackup(event)" />
-          </label>
-          <button type="button" onclick="confirmClearAll()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition">Borrar Tabla</button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Control de Obligaciones CTC</h1>
+            <span id="header-year-badge" class="px-2 py-0.5 rounded-full bg-ctc-100 text-ctc-900 text-[10px] font-extrabold">Ejercicio 2026</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Control Mensual de Obligaciones SAT, DIOT, Contabilidad Electrónica, IMSS (SUA), ISN &amp; RESICO</p>
         </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openNewCompanyModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">+ Nueva Empresa</button>
+        <button type="button" onclick="triggerExcelImport()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold transition">Importar Excel</button>
+        <input type="file" id="excel-import-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportExcel(this.files[0]); this.value='';" />
+        <button type="button" onclick="openPasteExcelModal()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition">📋 Pegar desde Excel</button>
+        <button type="button" onclick="openExportCenterModal()" class="px-3 py-1.5 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold shadow-sm transition">📥 Exportar Excel / PDF</button>
+        <button type="button" onclick="backupJson()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Respaldar</button>
+        <button type="button" onclick="shareLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">🔗 Compartir Link</button>
+        <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">
+          Cargar Respaldo
+          <input type="file" accept=".json" class="hidden" onchange="restoreJson(this.files[0]); this.value='';" />
+        </label>
+        <button type="button" onclick="clearAllData()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition">Borrar Tabla</button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-[1440px] mx-auto px-4 py-4 space-y-4">
+  <main class="max-w-[1600px] mx-auto px-4 py-4 space-y-4">
 
-    <!-- ZONA DE CARGA GENERAL DE ACUSES -->
-    <section id="drop-zone" class="bg-white border-2 border-dashed border-slate-300 hover:border-ctc-700 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 transition">
+    <!-- CARGA AUTOMÁTICA DE ACUSES -->
+    <section class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
       <div>
-        <div class="text-sm font-extrabold text-slate-800">Subir Acuses (PDF / XML) — Lectura Automática</div>
-        <p class="text-xs text-slate-500">Detecta RFC, periodo, folio, importe, línea de captura, <b>NORMAL / COMPLEMENTARIA</b> e impuestos declarados para todas las empresas.</p>
+        <h2 class="text-sm font-extrabold text-slate-900">Subir Acuses (PDF / XML) — Lectura Automática</h2>
+        <p class="text-xs text-slate-500">Detecta RFC, periodo, año, folio, importe, línea de captura, vencimiento, <span class="font-bold text-slate-700">NORMAL / COMPLEMENTARIA</span>, SUA/ISN e impuestos declarados.</p>
       </div>
-      <label class="px-4 py-2.5 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold cursor-pointer shadow-sm whitespace-nowrap transition">
+      <label class="px-4 py-2.5 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-extrabold cursor-pointer shadow transition">
         Seleccionar Acuses (PDF / XML)
-        <input type="file" id="general-acuse-input" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="handleGeneralAcuseUpload(event)" />
+        <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files); this.value='';" />
       </label>
     </section>
 
-    <!-- 6 TARJETAS DE OBLIGACIONES (CLIC EN CUALQUIER PARTE = MARCA MORADITO + ABRE SELECTOR) -->
+    <!-- 6 TARJETAS DE OBLIGACIONES -->
     <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-800">
-          <span class="w-2.5 h-2.5 rounded-full bg-ctc-800 inline-block"></span>
+        <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-900">
+          <span class="w-2.5 h-2.5 rounded-full bg-ctc-700 inline-block"></span>
           Desglose de Faltantes por Obligación (Clic para filtrar en morado y subir acuse)
         </div>
-        <button type="button" onclick="clearObligationCardFilter()" class="text-xs font-bold text-ctc-800 hover:underline">Mostrar todas las obligaciones ×</button>
+        <button type="button" onclick="clearObligationCardFilter()" class="text-[11px] font-bold text-ctc-700 hover:underline">Mostrar todas las obligaciones ×</button>
       </div>
       <div id="obligation-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </section>
 
     <!-- FILTROS ORDENADOS EN 2 FILAS DE 4 COLUMNAS -->
-    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Año / Ejercicio</label>
-            <button type="button" onclick="addExerciseYear()" class="text-[10px] font-extrabold text-ctc-800 hover:underline whitespace-nowrap">+ Año</button>
+            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Año / Ejercicio</label>
+            <button type="button" onclick="addExerciseYear()" class="text-[10px] font-extrabold text-ctc-700 hover:underline">+ Año</button>
           </div>
-          <select id="filter-year" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-            <option value="2026" selected>2026</option>
-            <option value="2027">2027</option>
-            <option value="2028">2028</option>
-          </select>
+          <select id="filter-year" onchange="changeYear(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
         </div>
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Periodo</label>
-            <button type="button" onclick="goNextMonth()" class="text-[10px] font-extrabold text-ctc-800 hover:underline whitespace-nowrap">Siguiente mes →</button>
+            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Periodo</label>
+            <button type="button" onclick="goNextMonth()" class="text-[10px] font-extrabold text-ctc-700 hover:underline">Siguiente mes →</button>
           </div>
-          <select id="filter-period" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
+          <select id="filter-period" onchange="activePeriod = this.value; renderAll();" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Empresas</label>
@@ -149,28 +152,31 @@
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Tipo de Empresa</label>
-          <select id="filter-type" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+          <select id="filter-type" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
             <option value="ALL">Todas</option>
-            <option value="Interna">Internas</option>
-            <option value="Externa">Externas</option>
-            <option value="Fisica">Físicas</option>
+            <option value="INTERNA">Internas</option>
+            <option value="EXTERNA">Externas</option>
+            <option value="FISICA">Físicas</option>
           </select>
         </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Gerente</label>
-          <select id="filter-manager" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
+          <select id="filter-manager" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Encargado</label>
-          <select id="filter-owner" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
+          <select id="filter-incharge" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Semáforo / Faltante</label>
-          <select id="filter-status" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+          <select id="filter-status" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
             <option value="ALL">Todos los registros</option>
             <option value="PENDING">Con pendientes</option>
-            <option value="UNPAID">Con falta de pago ($)</option>
-            <option value="DONE">Completadas</option>
+            <option value="UNPAID">Con falta de pago</option>
+            <option value="COMPLETE">Todo al corriente</option>
           </select>
         </div>
         <div>
@@ -180,181 +186,181 @@
       </div>
     </section>
 
-    <!-- TABLERO PRINCIPAL CON ENCABEZADO FIJO Y COLUMNA RFC FIJA -->
-    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <h2 id="board-title" class="text-sm sm:text-base font-extrabold text-slate-900">Tablero de Cumplimiento — Marzo 2026</h2>
-          <span id="board-count" class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">0 registros</span>
+    <!-- VENCIMIENTOS DE LÍNEAS DE CAPTURA (AGRUPADOS POR FECHA) -->
+    <section id="capture-lines-section" class="bg-white border border-amber-300 rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-900">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+          Vencimientos de Líneas de Captura (Agrupados por Fecha)
         </div>
-        <div class="flex flex-wrap items-center gap-1.5" id="matrix-view-tabs">
-          <span class="text-[11px] font-bold text-slate-500 mr-1">Matriz Ene–Dic:</span>
-          <button type="button" onclick="setMatrixView('GENERAL')" data-mview="GENERAL" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition bg-ctc-900 text-white shadow-sm">Tablero General</button>
-          <button type="button" onclick="setMatrixView('sat')" data-mview="sat" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">SAT</button>
-          <button type="button" onclick="setMatrixView('diot')" data-mview="diot" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">DIOT</button>
-          <button type="button" onclick="setMatrixView('cont')" data-mview="cont" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">Conta</button>
-          <button type="button" onclick="setMatrixView('imss')" data-mview="imss" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">IMSS</button>
-          <button type="button" onclick="setMatrixView('isn')" data-mview="isn" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">ISN</button>
-          <button type="button" onclick="setMatrixView('retprof')" data-mview="retprof" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">RESICO</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3 py-1.5 rounded-full bg-ctc-900 hover:bg-ctc-800 text-white text-[11px] font-extrabold shadow-sm transition cursor-pointer">
+            + Subir Acuse / Línea (PDF / XML)
+            <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files); this.value='';" />
+          </label>
+          <div class="inline-flex bg-slate-100 rounded-full p-0.5 border border-slate-200">
+            <button type="button" id="cl-tab-unpaid" onclick="setCaptureLineTab('UNPAID')" class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white transition">Pendientes de Pago</button>
+            <button type="button" id="cl-tab-all" onclick="setCaptureLineTab('ALL')" class="px-3 py-1 rounded-full text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Todas con Línea de Captura</button>
+          <button type="button" onclick="exportCaptureLinesExcel()" class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-sm transition">↓ Excel (Líneas y Montos)</button>
+          <button type="button" onclick="exportCaptureLinesPdf()" class="px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-sm transition">↓ PDF (Líneas y Montos)</button>
         </div>
-        <span class="text-[11px] text-slate-500 w-full">Clic en la <b>empresa</b> para ver su checklist de impuestos • Clic en el <b>folio</b> para abrir el acuse</span>
       </div>
-      <div id="board-table-wrapper" class="overflow-auto max-h-[70vh] relative">
-        <table class="w-full text-left border-collapse min-w-[1180px]">
-          <thead id="board-thead" class="sticky-thead text-white text-[11px] font-extrabold uppercase tracking-wider">
-            <tr>
-              <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
-              <th class="px-3 py-3 min-w-[140px]">Gerente / Encargado</th>
-              <th class="px-3 py-3 min-w-[120px]">Vencimiento SAT</th>
-              <th class="px-3 py-3 min-w-[180px] text-center">1. SAT (ISR / IVA)</th>
-              <th class="px-3 py-3 min-w-[155px] text-center">2. DIOT</th>
-              <th class="px-3 py-3 min-w-[155px] text-center">3. Cont. Electrónica</th>
-              <th class="px-3 py-3 min-w-[155px] text-center">4. IMSS (SUA)</th>
-              <th class="px-3 py-3 min-w-[155px] text-center">5. ISN (Nómina)</th>
-              <th class="px-3 py-3 min-w-[175px] text-center">6. Ret. / RESICO</th>
-            </tr>
-          </thead>
-          <tbody id="board-tbody" class="divide-y divide-slate-200 text-xs"></tbody>
-        </table>
-      </div>
+      <div id="capture-lines-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </section>
+
+    <!-- CALENDARIO DE PAGO + TABLERO PRINCIPAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 items-start">
+      <!-- CALENDARIO DE PAGO (SUA / ISN & IMPUESTOS SAT) -->
+      <aside class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-ctc-900 text-white px-4 py-3 flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider">Calendario de Pago</span>
+          <span class="text-[10px] font-bold bg-white/15 px-2 py-0.5 rounded-full">Venc.</span>
+        </div>
+        <div class="p-3 space-y-3">
+          <div class="rounded-xl border border-purple-200 bg-purple-50/60 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-purple-900 uppercase">SUA / ISN</span>
+              <span class="w-2 h-2 rounded-full bg-purple-600"></span>
+            </div>
+            <div id="cal-sua-isn-dates" class="flex flex-wrap gap-1.5 text-[11px] text-purple-700/80 italic">Sin líneas de captura con fecha en este periodo</div>
+            <label class="inline-flex items-center justify-center w-full px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10px] font-bold cursor-pointer transition">
+              + Subir SUA / ISN
+              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, 'imss'); this.value='';" />
+            </label>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-emerald-900 uppercase">Impuestos SAT</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            </div>
+            <div id="cal-sat-dates" class="flex flex-wrap gap-1.5 text-[11px] text-emerald-700/80 italic">Sin líneas de captura con fecha en este periodo</div>
+            <label class="inline-flex items-center justify-center w-full px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer transition">
+              + Subir Acuse SAT
+              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, 'sat'); this.value='';" />
+            </label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- TABLERO PRINCIPAL -->
+      <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden min-w-0">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="board-title" class="text-sm font-extrabold text-slate-900">Tablero de Cumplimiento</h2>
+            <span id="board-count-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">0 registros</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500 mr-1">Matriz Ene–Dic:</span>
+            <button type="button" onclick="setMatrixView('GENERAL')" data-mview="GENERAL" class="mview-btn px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white">Tablero General</button>
+            <button type="button" onclick="setMatrixView('sat')" data-mview="sat" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">SAT</button>
+            <button type="button" onclick="setMatrixView('diot')" data-mview="diot" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">DIOT</button>
+            <button type="button" onclick="setMatrixView('cont')" data-mview="cont" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Conta</button>
+            <button type="button" onclick="setMatrixView('imss')" data-mview="imss" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">IMSS</button>
+            <button type="button" onclick="setMatrixView('isn')" data-mview="isn" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">ISN</button>
+            <button type="button" onclick="setMatrixView('retprof')" data-mview="retprof" class="mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">RESICO</button>
+          </div>
+        </div>
+        <div id="board-table-wrapper" class="overflow-x-auto max-h-[68vh] relative">
+          <table class="w-full border-collapse text-left">
+            <thead id="board-thead" class="bg-ctc-900 text-white text-[10px] uppercase tracking-wider sticky top-0 z-20"></thead>
+            <tbody id="board-tbody" class="divide-y divide-slate-200 text-xs"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
+  <!-- BOTÓN FLOTANTE DE PAGOS -->
+  <button type="button" onclick="scrollToPayments()" title="Ir a Vencimientos y Calendario de Pago" class="fixed bottom-16 right-5 z-50 px-4 py-2.5 rounded-full bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-extrabold shadow-2xl border border-white/20 flex items-center gap-2 transition">
+    <span class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black">$</span>
+    <span>Pagos</span>
+    <span id="floating-payments-count" class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold hidden">0</span>
+  </button>
+
   <!-- BARRA HORIZONTAL FIJA INFERIOR -->
-  <div id="ctc-fixed-hscroll-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,1280px)] bg-white/95 backdrop-blur border border-slate-300 rounded-full px-3 py-1.5 shadow-lg flex items-center gap-2">
-    <button type="button" onclick="scrollTableBy(-420)" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold whitespace-nowrap">◀ Izq</button>
-    <div id="ctc-fixed-hscroll-track" class="ctc-hscroll-track flex-1 overflow-x-auto overflow-y-hidden h-3">
-      <div id="ctc-fixed-hscroll-spacer" class="h-px"></div>
-    </div>
-    <button type="button" onclick="scrollTableBy(420)" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold whitespace-nowrap">Der ▶</button>
-  </div>
-
-  <!-- MODAL DETALLE DE EMPRESA Y CHECKLIST DE OBLIGACIONES -->
-  <div id="detail-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="bg-ctc-900 text-white px-5 py-4 flex items-center justify-between gap-3">
-        <div>
-          <h3 id="detail-modal-title" class="text-base sm:text-lg font-extrabold">Empresa</h3>
-          <p id="detail-modal-subtitle" class="text-xs text-ctc-100">Periodo — Captura de folios, importes, línea de captura y checklist</p>
-        </div>
-        <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
-      </div>
-      <div id="detail-obligations-container" class="p-4 overflow-y-auto flex-1 space-y-4 bg-slate-50"></div>
-      <div class="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
-        <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>
-        <button type="button" onclick="saveDetailModal()" class="px-5 py-2 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold">Guardar Cambios</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL NUEVA EMPRESA -->
-  <div id="new-company-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+  <!-- MODAL CENTRO DE EXPORTACIÓN (EXCEL Y PDF CON LOGO CTCONSULTORÍA) -->
+  <div id="export-center-modal" class="fixed inset-0 z-[78] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
       <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="text-sm font-extrabold">Nueva Empresa</h3>
-        <button type="button" onclick="closeNewCompanyModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
+        <div>
+          <div class="text-[10px] text-purple-200 font-bold uppercase tracking-wider">CTConsultoría • Reportes</div>
+          <h3 class="text-base font-extrabold">📥 Exportar a Excel (.xlsx) o PDF (.pdf)</h3>
+        </div>
+        <button type="button" onclick="closeExportCenterModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
       </div>
-      <div class="p-4 space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-600 mb-1">RFC</label>
-          <input id="nc-rfc" type="text" placeholder="Ej. ALU250620SV0" class="w-full rounded-xl border border-slate-300 px-3 py-2 uppercase" />
-        </div>
-        <div>
-          <label class="block font-bold text-slate-600 mb-1">Razón Social / Nombre</label>
-          <input id="nc-name" type="text" placeholder="Ej. ALUREA SA DE CV" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
+      <div class="p-5 space-y-4 bg-slate-50">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
           <div>
-            <label class="block font-bold text-slate-600 mb-1">Gerente</label>
-            <input id="nc-manager" type="text" placeholder="Ej. CARLOS" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Encargado</label>
-            <input id="nc-owner" type="text" placeholder="Ej. ANDREA" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Tipo</label>
-            <select id="nc-type" class="w-full rounded-xl border border-slate-300 px-3 py-2">
-              <option value="Interna">Interna</option>
-              <option value="Externa">Externa</option>
-              <option value="Fisica">Física</option>
+            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">¿Qué deseas exportar?</label>
+            <select id="exp-scope" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+              <option value="MONTH">Mes actual (Todas las obligaciones)</option>
+              <option value="YEAR_ALL">Todo el año por meses (Ene–Dic)</option>
+              <option value="sat">Solo SAT (ISR / IVA) — Ene–Dic</option>
+              <option value="diot">Solo DIOT — Ene–Dic</option>
+              <option value="cont">Solo Contabilidad Electrónica — Ene–Dic</option>
+              <option value="imss">Solo IMSS (SUA) — Ene–Dic</option>
+              <option value="isn">Solo ISN (Nómina) — Ene–Dic</option>
+              <option value="retprof">Solo Ret. / RESICO — Ene–Dic</option>
+              <option value="MISSING">Solo Faltantes / Pendientes</option>
+              <option value="CAPTURE_LINES">Vencimientos de Líneas de Captura</option>
             </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-600 mb-1">Día Vencimiento SAT</label>
-            <input id="nc-day" type="number" min="1" max="31" value="17" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Filtro de empresas</label>
+            <div class="text-xs text-slate-600 bg-slate-100 rounded-lg px-3 py-2 border border-slate-200">
+              Respeta los filtros activos (Tipo, Gerente, Encargado y Año <b id="exp-year-label">2026</b>).
+            </div>
           </div>
         </div>
-      </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
-        <button type="button" onclick="closeNewCompanyModal()" class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>
-        <button type="button" onclick="saveNewCompany()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Agregar Empresa</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL VISOR DE ACUSE PDF / XML -->
-  <div id="acuse-viewer-modal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] uppercase tracking-wider text-ctc-200">Visor de Acuse CTC</div>
-          <h3 id="viewer-title" class="text-sm font-extrabold">Operación</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" onclick="runCustomExport('EXCEL')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow transition">
+            📊 Descargar Excel (.xlsx)
+          </button>
+          <button type="button" onclick="runCustomExport('PDF')" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold shadow transition">
+            📄 Descargar PDF (.pdf) con Logo
+          </button>
         </div>
-        <button type="button" onclick="closeAcuseViewer()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
       </div>
-      <div id="viewer-body" class="p-4 overflow-y-auto flex-1 bg-slate-50 min-h-[320px] flex items-center justify-center"></div>
-      <div class="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-        <label class="px-4 py-2 rounded-xl bg-ctc-50 hover:bg-ctc-100 border border-ctc-200 text-ctc-900 text-xs font-bold cursor-pointer">
-          📎 Adjuntar / Reemplazar PDF o XML
-          <input type="file" id="viewer-attach-input" accept=".pdf,.xml,application/pdf,text/xml" class="hidden" onchange="handleViewerAttachFile(event)" />
-        </label>
-        <div class="flex items-center gap-2 ml-auto">
-          <a id="viewer-download-btn" download class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Descargar Acuse</a>
-          <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cerrar</button>
-        </div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeExportCenterModal()" class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL PEGAR DESDE EXCEL -->
-  <div id="paste-excel-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="paste-excel-modal" class="fixed inset-0 z-[75] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
-      <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="text-sm font-extrabold">📋 Pegar Empresas u Obligaciones desde Excel</h3>
+      <div class="bg-ctc-900 text-white px-5 py-3 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">📋 Pegar desde Excel</h3>
         <button type="button" onclick="closePasteExcelModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
       </div>
-      <div class="p-4 space-y-3 text-xs">
-        <p class="text-slate-600">Abre tu <b>empresas.xlsx</b> o <b>obligaciones.xlsx</b> en Excel, selecciona las filas (con encabezados: <b>RFC, RAZÓN SOCIAL, GERENTE, ENCARGADO, TIPO</b> o <b>RAZÓN SOCIAL, OBLIGACIÓN</b>), presiona <b>Ctrl+C</b> y pégalo aquí con <b>Ctrl+V</b>.</p>
-        <textarea id="paste-excel-textarea" rows="10" placeholder="RFC	RAZÓN SOCIAL	GERENTE	ENCARGADO	TIPO&#10;ALU250620SV0	ALUREA	CARLOS	ANDREA	Interna" class="w-full rounded-xl border border-slate-300 p-3 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-ctc-600"></textarea>
-      </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
-        <button type="button" onclick="closePasteExcelModal()" class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>
-        <button type="button" onclick="processPastedExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Cargar datos pegados</button>
+      <div class="p-4 space-y-3">
+        <p class="text-xs text-slate-600">Copia las columnas desde Excel (<code>RFC | RAZÓN SOCIAL | GERENTE | ENCARGADO | TIPO</code>) y pégalas aquí:</p>
+        <textarea id="paste-excel-textarea" rows="8" placeholder="Pega aquí las filas de Excel..." class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closePasteExcelModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Cancelar</button>
+          <button type="button" onclick="importFromPastedExcel()" class="px-4 py-2 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold">Cargar datos pegados</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- TOAST -->
-  <div id="toast" class="fixed top-20 right-4 z-[60] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
-
   <script>
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
+    'use strict';
 
+    /* =========================================================================
+       CONSTANTES Y CATÁLOGOS
+    ========================================================================= */
     const STORAGE_KEY = 'CTC_OBLIGACIONES_STATE_V2';
     const DB_NAME = 'CTC_Acuses_Vault_2026';
     const STORE_NAME = 'acuses';
 
+    const MONTH_KEYS = ['01','02','03','04','05','06','07','08','09','10','11','12'];
     const MONTHS_ES = {
       '01': 'Enero', '02': 'Febrero', '03': 'Marzo', '04': 'Abril',
       '05': 'Mayo', '06': 'Junio', '07': 'Julio', '08': 'Agosto',
       '09': 'Septiembre', '10': 'Octubre', '11': 'Noviembre', '12': 'Diciembre'
     };
-    const MONTH_KEYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
     const OBLIGATIONS = [
       { key: 'sat', num: '1.', short: '1. SAT (ISR / IVA)', label: '1. SAT (ISR / IVA Provisional)', uploadLabel: '+ Subir acuse SAT', hasPayment: true },
@@ -366,244 +372,214 @@
     ];
 
     const CONCEPT_CHECKLIST = [
-      { id: 'sua', label: 'SUA (IMSS)', obKey: 'imss' },
-      { id: 'isn', label: 'ISN', obKey: 'isn' },
-      { id: 'isr_pm', label: 'ISR personas morales', obKey: 'sat' },
-      { id: 'isr_sal', label: 'ISR retenciones por salarios', obKey: 'sat' },
-      { id: 'iva_pm', label: 'IVA personas morales', obKey: 'sat' },
-      { id: 'iva_ret', label: 'IVA retenciones', obKey: 'sat' },
-      { id: 'ret_arr', label: 'Ret. Arrendamiento / Terceros', obKey: 'retprof' },
-      { id: 'isr_resico', label: 'ISR RESICO PM', obKey: 'retprof' },
-      { id: 'iva_resico', label: 'IVA RESICO', obKey: 'retprof' }
+      { id: 'sua', label: 'SUA (IMSS)', keywords: ['SUA', 'IMSS', 'SIPARE', 'CUOTAS OBRERO'] },
+      { id: 'isn', label: 'ISN', keywords: ['ISN', 'IMPUESTO SOBRE NOMINAS', 'SOBRE NÓMINAS'] },
+      { id: 'isr_pm', label: 'ISR personas morales', keywords: ['ISR PERSONAS MORALES'] },
+      { id: 'isr_sal', label: 'ISR retenciones por salarios', keywords: ['RETENCIONES POR SALARIOS', 'ISR RETENCIONES POR SALARIOS'] },
+      { id: 'iva_pm', label: 'IVA personas morales', keywords: ['VALOR AGREGADO. PERSONAS MORALES', 'IVA PERSONAS MORALES'] },
+      { id: 'iva_ret', label: 'IVA retenciones', keywords: ['IVA RETENCIONES'] },
+      { id: 'isr_arr', label: 'Ret. Arrendamiento / Terceros', keywords: ['CUENTA DE TERCEROS', 'ARRENDAMIENTO DE INMUEBLES'] },
+      { id: 'isr_resico', label: 'ISR RESICO PM', keywords: ['SIMPLIFICADO DE CONFIANZA. PERSONAS MORALES', 'ISR RESICO'] },
+      { id: 'iva_resico', label: 'IVA RESICO', keywords: ['IVA SIMPLIFICADO DE CONFIANZA', 'IVA RESICO'] }
     ];
 
     const DEFAULT_COMPANIES = [
-      { rfc: 'AFA2407123L1', name: 'A+ON FACTIBILIDAD SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'SADA880425234', name: 'ABRAHAM SACAL DUMANI', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'AIE090323315', name: 'AGL IMPULSO EMPRESARIAL', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'ALU250620SV0', name: 'ALUREA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'ACI2106154M0', name: 'ANCI CONSEJEROS INDEPENDIENTES SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'ARK250702V4A', name: 'ARKVANGUARD', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
-      { rfc: 'BEAN891015CN4', name: 'ANDRAS BENDEGUZ', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'AVI240304ND8', name: 'ARRENDAMIENTOS VISUA SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'GOBA850118PKA', name: 'ARTURO SAMUEL GMORA BACKAL', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'ACT920624BL9', name: 'ASOCIACION DE CONDOMINOS TRIANON AC', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
-      { rfc: 'AID2402155H2', name: 'AURORA IMA DATA', manager: '', owner: '', type: 'Externa', dueDay: 17 },
-      { rfc: 'LEAU930908UN8', name: "AUGUSTO JEREMIAS L' ESTRANGE", manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'AFA230223CL3', name: 'AXIAL FACTIBILIDAD SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'BED240418M98', name: 'BA EDICIONES SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'BAK220920LL7', name: 'BAKERYLAND SA DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'BBF251103SA4', name: 'BANCO BANCREA SA FIDEICOMISO BT32725', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'BAS250619GH2', name: 'BASTER 177 MX S.A. DE C.V.', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'BCO2404164Z6', name: 'BEAUTY UP COMERCIAL', manager: 'CARLOS', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
-      { rfc: 'BLM1712073C1', name: 'BLUEPLANET LABS MEXICO SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'BAD121107UI8', name: 'BSD ADMINISTRADORA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'BPR120510HB8', name: 'BSM PRIME S.A. DE C.V.', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'ZECA901127PP3', name: 'CAROLINA ZEBALLOS', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'CAJ240307UAA', name: 'CAJATRONIX SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'CAR240517SV8', name: 'CARTONMETRIX SAPI DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'CBI170309841', name: 'CENTRAL DE BIOMEDICINA SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'CHF230413671', name: 'CONSULTORIA HIGH F', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
-      { rfc: 'CRU210413824', name: 'CRUANT', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
-      { rfc: 'CFO260428TP6', name: 'CUMBRE FORMATIVA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'DHL240829PB9', name: 'DITRON HOME LIVING SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'GODE850518JK0', name: 'DESIREE MARIA GOSTANIAN', manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'DLO251002I17', name: 'DRIVENET LOGISTICS', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'GORE730505UM2', name: 'EDGAR GONZALEZ REYES', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'DUME5811019C0', name: 'EMILIA DUMANI MUSTRI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'SACE881209JG7', name: 'EMILIO SALLEH CHACALO', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'EBR2604155F0', name: 'ETERNAL BRANDS', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'ZACE860205L89', name: 'ESTHER ZAGA CREDI', manager: 'JAVIER', owner: 'RAQUEL', type: 'Fisica', dueDay: 17 },
-      { rfc: 'FLM230227K60', name: 'FC LLAVE EN MANO SC', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'FPE190220LY8', name: 'FCARDOSO PLANEACION ESTRATEGICA SA DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'FFT151013HN2', name: 'FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'GAT121025DJA', name: 'GES & TLC BIOTECNOLOGIA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'GDB200407I49', name: 'GRUPO DISTRIBUIDOR BRONTO', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'GMK220531U66', name: 'GRUPO MEDICO KONA SC', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
-      { rfc: 'HPP170308JP8', name: 'HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'IAU25110653A', name: 'IFSE ACTIVOS 1', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'INC950102V40', name: 'INCORA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'IVI250220A54', name: 'INSTITUTO DE VITALIDAD INTEGRAL SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'MEFJ8810023E4', name: 'JAQUELINE MESCHOULAM FARJI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'GAMJ981112993', name: 'JERONIMO GARCIA-COLIN MURILLO', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
-      { rfc: 'SETJ870219V43', name: 'JOSÉ SEVILLA TREVES', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'KIN230807IC8', name: 'KANDII INVERSIONES S DE RL DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
-      { rfc: 'KDE231219FD0', name: 'KUBO DIGITAL ENTERPRISES SA DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'KDI160610N50', name: 'KUBO DIGITAL S DE RL DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'LCE230109QD3', name: 'LANE8 CONSULTORIA EMPRESARIA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'LOE260211NK9', name: 'LAW OFFICES OF EMILIO SALLEH', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'LST220401SF9', name: 'LEX SOLUCIONES PARA TU EMPRESA SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'LTP220530CG4', name: 'LIQUIDEZ PARA TU PATRIMONIO', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'LAR231129377', name: 'LOO ARRENDAMIENTO SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'CASF641001HY5', name: 'MARIA FERNANDA CARDOSO SUAREZ', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'GOMS930908TX8', name: 'MARIA SARA GODINEZ MARTINEZ', manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'TOCM930805U60', name: 'MATIAS MANUEL TORRES CONTRERAS', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'LEMA851028RT1', name: "MAURO FEDERICO L' ESTRANGE", manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'DISM850606HI5', name: 'MICHELLE LEA DICKTER SARFATI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'GICN780826P13', name: 'NICOLAS GIRALDO CALLE', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'OVC260204PK9', name: 'OZORA VC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'PAG200417AU2', name: 'PANADERIA AJLA GOURMET SADECV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'PEN1405134S7', name: 'PARAGOT ENTERTAINMENT', manager: 'JAVIER', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'SEPA741202HN5', name: 'PASCAL SFEIR', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
-      { rfc: 'PFI210816DX5', name: 'PLATINUM FIX', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
-      { rfc: 'QCO110621C40', name: 'QUE COSAS S.A. DE C.V.', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
-      { rfc: 'ZACR910130AP7', name: 'RAFAEL ZAGA CREDI', manager: 'JAVIER', owner: 'RAQUEL', type: 'Fisica', dueDay: 17 },
-      { rfc: 'ZURO810813UL5', name: 'RODRIGO ANIBAL ZUBELDIA', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
-      { rfc: 'ROM220308MH0', name: 'ROMINET SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'DAAR4101091W2', name: 'RAMON GILBERTO DAVILA ACUÑA', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
-      { rfc: 'MEFS9204148H2', name: 'SAMUEL MESCHOULAM FARJI', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
-      { rfc: 'SMS170707HA6', name: 'SANTIAGO, MESCHOULAM, SOLORIO', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'SGR250725UV1', name: 'SMARTDOCS GROUP SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'SPN240506RR6', name: 'SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'SOS240306Q81', name: 'SOLUCIONES OPUS SOLUM S DE RL DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'LOAS790322G15', name: 'SONIA LOPEZ ALVAREZ', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'SBR260512MC1', name: 'SUSY BRANDS SAPI DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'TEM240307M33', name: 'T-ACCES EMPRESARIAL SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'TAL160615GG5', name: 'TALENTRIA SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'TAO2112216H8', name: 'TECNOLOGIA AVANZADA EN ORTOPEDIA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'TME2503193B4', name: 'TENSEC MEXICO', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'TRC240307AV4', name: 'THOT RG CONSULTING SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'THO2311233X9', name: 'TIMSHELL HOSPITALITY SA DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'TAC041008J6A', name: 'TOMPHSON ASSET CONTROL', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
-      { rfc: 'TRE191023IMA', name: 'TREZORART', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
-      { rfc: 'BEVA8810108X9', name: 'VADIM BEYGELMAN', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'VIR250130SQA', name: 'VIRALVAULT S A P I DECV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
-      { rfc: 'WAK211019HG9', name: 'WAKEUPPROFESIONAL', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
-      { rfc: 'TAYA830124T16', name: 'YARONG TANG', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
-      { rfc: 'SANY830412MWA', name: 'YOLI SANCHEZ NEYOY', manager: '', owner: '', type: 'Fisica', dueDay: 17 }
+      { rfc: 'AFA2407123L1', name: 'A+ON FACTIBILIDAD SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'SADA880425234', name: 'ABRAHAM SACAL DUMANI', manager: 'RIADO', incharge: '', type: 'FISICA' },
+      { rfc: 'AIE090323315', name: 'AGL IMPULSO EMPRESARIAL', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'ALU250620SV0', name: 'ALUREA', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'ACI2106154M0', name: 'ANCI CONSEJEROS INDEPENDIENTES SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'ARK250702V4A', name: 'ARKVANGUARD', manager: 'JAVIER', incharge: 'ANDREA', type: 'EXTERNA' },
+      { rfc: 'BEAN891015CN4', name: 'ANDRAS BENDEGUZ', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'AVI240304ND8', name: 'ARRENDAMIENTOS VISUA SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'GOBA850118PKA', name: 'ARTURO SAMUEL GMORA BACKAL', manager: 'DIEGO', incharge: '', type: 'FISICA' },
+      { rfc: 'ACT920624BL9', name: 'ASOCIACION DE CONDOMINOS TRIANON AC', manager: 'JAVIER', incharge: 'ANDREA', type: 'EXTERNA' },
+      { rfc: 'AID2402155H2', name: 'AURORA IMA DATA', manager: '', incharge: '', type: 'EXTERNA' },
+      { rfc: 'LEAU930908UN8', name: 'AUGUSTO JEREMIAS L ESTRANGE', manager: 'JAVIER', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'AFA230223CL3', name: 'AXIAL FACTIBILIDAD SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'BED240418M98', name: 'BA EDICIONES SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'BAK220920LL7', name: 'BAKERYLAND SA DE CV', manager: 'JAVIER', incharge: 'RAQUEL', type: 'EXTERNA' },
+      { rfc: 'BBF251103SA4', name: 'BANCO BANCREA SA FIDEICOMISO BT32725', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'BAS250619GH2', name: 'BASTER 177 MX S.A. DE C.V.', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'BCO2404164Z6', name: 'BEAUTY UP COMERCIAL', manager: 'CARLOS', incharge: 'ANDREA', type: 'EXTERNA' },
+      { rfc: 'BLM1712073C1', name: 'BLUEPLANET LABS MEXICO SA DE CV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'BAD121107UI8', name: 'BSD ADMINISTRADORA', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'BPR120510HB8', name: 'BSM PRIME S.A. DE C.V.', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'ZECA901127PP3', name: 'CAROLINA ZEBALLOS', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'CAJ240307UAA', name: 'CAJATRONIX SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'CAR240517SV8', name: 'CARTONMETRIX SAPI DE CV', manager: 'JAVIER', incharge: 'RAQUEL', type: 'EXTERNA' },
+      { rfc: 'CBI170309841', name: 'CENTRAL DE BIOMEDICINA SA DE CV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'CHF230413671', name: 'CONSULTORIA HIGH F', manager: 'JAVIER', incharge: 'ANDREA', type: 'EXTERNA' },
+      { rfc: 'CRU210413824', name: 'CRUANT', manager: 'JAVIER', incharge: 'MARTHA', type: 'EXTERNA' },
+      { rfc: 'CFO260428TP6', name: 'CUMBRE FORMATIVA', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'DHL240829PB9', name: 'DITRON HOME LIVING SA DE CV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'GODE850518JK0', name: 'DESIREE MARIA GOSTANIAN', manager: 'JAVIER', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'DLO251002I17', name: 'DRIVENET LOGISTICS', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'GORE730505UM2', name: 'EDGAR GONZALEZ REYES', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'DUME5811019C0', name: 'EMILIA DUMANI MUSTRI', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'SACE881209JG7', name: 'EMILIO SALLEH CHACALO', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'EBR2604155F0', name: 'ETERNAL BRANDS', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'ZACE860205L89', name: 'ESTHER ZAGA CREDI', manager: 'JAVIER', incharge: 'RAQUEL', type: 'FISICA' },
+      { rfc: 'FLM230227K60', name: 'FC LLAVE EN MANO SC', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'FPE190220LY8', name: 'FCARDOSO PLANEACION ESTRATEGICA SA DE CV', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'FFT151013HN2', name: 'FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'GAT121025DJA', name: 'GES & TLC BIOTECNOLOGIA', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'GDB200407I49', name: 'GRUPO DISTRIBUIDOR BRONTO', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'GMK220531U66', name: 'GRUPO MEDICO KONA SC', manager: 'JAVIER', incharge: 'MARTHA', type: 'EXTERNA' },
+      { rfc: 'HPP170308JP8', name: 'HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'IAU25110653A', name: 'IFSE ACTIVOS 1', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'INC950102V40', name: 'INCORADA', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'IVI250220A54', name: 'INSTITUTO DE VITALIDAD INTEGRAL SA DE CV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'MEFJ8810023E4', name: 'JAQUELINE MESCHOULAM FARJI', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'GAMJ981112993', name: 'JERONIMO GARCIA-COLIN MURILLO', manager: 'DIEGO', incharge: 'YULI', type: 'FISICA' },
+      { rfc: 'SETJ870219V43', name: 'JOSÉ SEVILLA TREVES', manager: '', incharge: '', type: 'FISICA' },
+      { rfc: 'KIN230807IC8', name: 'KANDII INVERSIONES S DE RL DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'EXTERNA' },
+      { rfc: 'KDE231219FD0', name: 'KUBO DIGITAL ENTERPRISES SA DE CV', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'KDI160610N50', name: 'KUBO DIGITAL S DE RL DE CV', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'LCE230109QD3', name: 'LANE8 CONSULTORIA EMPRESARIA', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'LOE260211NK9', name: 'LAW OFFICES OF EMILIO SALLEH', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'LST220401SF9', name: 'LEX SOLUCIONES PARA TU EMPRESA SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'LTP220530CG4', name: 'LIQUIDEZ PARA TU PATRIMONIO', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'LAR231129377', name: 'LOO ARRENDAMIENTO SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'CASF641001HY5', name: 'MARIA FERNANDA CARDOSO SUAREZ', manager: 'DIEGO', incharge: '', type: 'FISICA' },
+      { rfc: 'GOMS930908TX8', name: 'MARIA SARA GODINEZ MARTINEZ', manager: 'JAVIER', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'TOCM930805U60', name: 'MATIAS MANUEL TORRES CONTRERAS', manager: '', incharge: '', type: 'FISICA' },
+      { rfc: 'LEMA851028RT1', name: 'MAURO FEDERICO L ESTRANGE', manager: 'JAVIER', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'DISM850606HI5', name: 'MICHELLE LEA DICKTER SARFATI', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'GICN780826P13', name: 'NICOLAS GIRALDO CALLE', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'OVC260204PK9', name: 'OZORA VC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'PAG200417AU2', name: 'PANADERIA AJLA GOURMET SADECV', manager: 'JAVIER', incharge: 'RAQUEL', type: 'EXTERNA' },
+      { rfc: 'PEN1405134S7', name: 'PARAGOT ENTERTAINMENT', manager: 'JAVIER', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'SEPA741202HN5', name: 'PASCAL SFEIR', manager: 'DIEGO', incharge: 'YULI', type: 'FISICA' },
+      { rfc: 'PFI210816DX5', name: 'PLATINUM FIX', manager: 'JAVIER', incharge: 'MARTHA', type: 'EXTERNA' },
+      { rfc: 'QCO110621C40', name: 'QUE COSAS S.A. DE C.V.', manager: 'JAVIER', incharge: 'MARTHA', type: 'EXTERNA' },
+      { rfc: 'ZACR910130AP7', name: 'RAFAEL ZAGA CREDI', manager: 'JAVIER', incharge: 'RAQUEL', type: 'FISICA' },
+      { rfc: 'ZURO810813UL5', name: 'RODRIGO ANIBAL ZUBELDIA', manager: 'DIEGO', incharge: '', type: 'FISICA' },
+      { rfc: 'ROM220308MH0', name: 'ROMINET SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'DAAR4101091W2', name: 'RAMON GILBERTO DAVILA ACUÑA', manager: 'DIEGO', incharge: 'YULI', type: 'FISICA' },
+      { rfc: 'MEFS9204148H2', name: 'SAMUEL MESCHOULAM FARJI', manager: 'DIEGO', incharge: 'YULI', type: 'FISICA' },
+      { rfc: 'SMS170707HA6', name: 'SANTIAGO, MESCHOULAM, SOLORIO', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'SGR250725UV1', name: 'SMARTDOCS GROUP SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'SPN240506RR6', name: 'SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'SOS240306Q81', name: 'SOLUCIONES OPUS SOLUM S DE RL DE CV', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'LOAS790322G15', name: 'SONIA LOPEZ ALVAREZ', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'SBR260512MC1', name: 'SUSY BRANDS SAPI DE CV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'TEM240307M33', name: 'T-ACCES EMPRESARIAL SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'TAL160615GG5', name: 'TALENTRIA SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'TAO2112216H8', name: 'TECNOLOGIA AVANZADA EN ORTOPEDIA', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'TME2503193B4', name: 'TENSEC MEXICO', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'TRC240307AV4', name: 'THOT RG CONSULTING SC', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'THO2311233X9', name: 'TIMSHELL HOSPITALITY SA DE CV', manager: 'JAVIER', incharge: 'RAQUEL', type: 'EXTERNA' },
+      { rfc: 'TAC041008J6A', name: 'TOMPHSON ASSET CONTROL', manager: 'JAVIER', incharge: 'MARTHA', type: 'EXTERNA' },
+      { rfc: 'TRE191023IMA', name: 'TREZORART', manager: 'CARLOS', incharge: 'ANDREA', type: 'INTERNA' },
+      { rfc: 'BEVA8810108X9', name: 'VADIM BEYGELMAN', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'VIR250130SQA', name: 'VIRALVAULT S A P I DECV', manager: 'DIEGO', incharge: 'DANIEL', type: 'EXTERNA' },
+      { rfc: 'WAK211019HG9', name: 'WAKEUPPROFESIONAL', manager: 'DIEGO', incharge: 'YULI', type: 'EXTERNA' },
+      { rfc: 'TAYA830124T16', name: 'YARONG TANG', manager: 'CARLOS', incharge: 'ANDREA', type: 'FISICA' },
+      { rfc: 'SANY830412MWA', name: 'YOLI SANCHEZ NEYOY', manager: '', incharge: '', type: 'FISICA' }
     ];
 
-    // Obligaciones precargadas desde obligaciones.pdf por Razón Social (normalizada)
-    const DEFAULT_OBLIGATIONS_BY_COMPANY = {
-      'A+ON FACTIBILIDAD SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'ISR Ret. Serv. Prof. / RESICO'],
-      'AGLIMPULSOEMPRESARIAL': ['ISR RESICO PM', 'IVA retenciones', 'IVA RESICO'],
-      'AGL IMPULSO EMPRESARIAL': ['ISR RESICO PM', 'IVA retenciones', 'IVA RESICO'],
-      'ALUREA': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
-      'ANCI CONSEJEROS INDEPENDIENTES SC': ['ISR personas morales', 'IVA personas morales'],
-      'ARKVANGUARD': ['SUA', 'ISN', 'ISR personas morales', 'IVA personas morales'],
-      'ARRENDAMIENTOS VISUA SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
-      'ASOCIACION DE CONDOMINOS TRIANON AC': ['SUA', 'ISN', 'ISR retenciones por salarios', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'AXIAL FACTIBILIDAD SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'BA EDICIONES SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'BAKERYLAND SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
-      'BASTER 177 MX S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'BEAUTYUP COMERCIAL': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'BEAUTY UP COMERCIAL': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'BLUEPLANET LABS MEXICO SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'BSD ADMINISTRADORA': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
-      'BSM PRIME S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'CAJATRONIX SC': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
-      'CARTONMETRIX SAPI DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'CENTRAL DE BIOMEDICINA SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
-      'CONSULTORIA HIGH F': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
-      'CRUANT': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'CUMBRE FORMATIVA': ['ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
-      'DITRON HOME LIVING SA DE CV': ['ISR personas morales', 'IVA personas morales'],
-      'DRIVENET LOGISTICS': ['ISR personas morales', 'IVA personas morales'],
-      'EMILIA DUMANI MUSTRI': ['ISR RESICO PF', 'IVA RESICO'],
-      'EMILIO SALLEH CHACALO': ['ISR Arrendamiento PF', 'IVA Personas Físicas'],
-      'FC LLAVE EN MANO SC': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'FCARDOSO PLANEACION ESTRATEGICA SA DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
-      'FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'GES & TLC BIOTECNOLOGIA': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'GRUPO DISTRIBUIDOR BRONTO': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales'],
-      'GRUPO MEDICO KONA SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
-      'IFSE ACTIVOS 1': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'INSTITUTO DE VITALIDAD INTEGRAL SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'JAQUELINE MESCHOULAM FARJI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
-      'KANDII INVERSIONES S DE RL DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
-      'KUBO DIGITAL ENTERPRISES SA DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'KUBO DIGITAL S DE RL DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
-      'LANE8 CONSULTORIA EMPRESARIA': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA Servicios Digitales', 'ISR Ret. Plataformas'],
-      'LEX SOLUCIONES PARA TU EMPRESA SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
-      'LIQUIDEZ PARA TU PATRIMONIO': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'LOO ARRENDAMIENTO SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'MICHELLE LEA DICKTER SARFATI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
-      'OZORA VC': ['ISR retenciones por salarios', 'IVA personas morales'],
-      'PANADERIA AJLA GOURMET SADECV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
-      'PARAGOT ENTERTAINMENT': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
-      'PLATINUM FIX': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'QUE COSAS S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'ROMINET SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones'],
-      'SAMUEL MESCHOULAM FARJI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
-      'SANTIAGO, MESCHOULAM, SOLORIO': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'SMARTDOCSGROUP': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'SMARTDOCS GROUP SC': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'SOLUCIONES OPUS SOLUM S DE RL DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'SONIA LOPEZ ALVAREZ': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
-      'SUSY BRANDS SAPI DE CV': ['IVA personas morales'],
-      'T-ACCES EMPRESARIAL SC': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
-      'TALENTRIA SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
-      'TECNOLOGIA AVANZADA EN ORTOPEDIA': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'TENSEC MEXICO': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
-      'THOT RG CONSULTING SC': ['ISR personas morales', 'IVA personas morales'],
-      'TIMSHELL HOSPITALITY SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'TREZORART': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales'],
-      'VADIM BEYGELMAN': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
-      'VIRALVAULT S A P I DECV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
-      'WAKEUPPROFESIONAL': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO']
-    };
-
-    function getAssignedObligationsForCompany(cmp) {
-      if (!cmp) return [];
-      const key = String(cmp.name || '').trim().toUpperCase();
-      if (DEFAULT_OBLIGATIONS_BY_COMPANY[key]) return DEFAULT_OBLIGATIONS_BY_COMPANY[key];
-      const noSpace = key.replace(/\s+/g, '');
-      for (const [k, v] of Object.entries(DEFAULT_OBLIGATIONS_BY_COMPANY)) {
-        if (k.replace(/\s+/g, '') === noSpace) return v;
-      }
-      return [];
-    }
-
-    let companies = [];
-    let records = {};
+    /* =========================================================================
+       ESTADO GLOBAL
+    ========================================================================= */
     let currentExerciseYear = '2026';
     let availableYears = ['2024', '2025', '2026', '2027', '2028'];
     let activePeriod = '03';
-    let activeObligationFilter = '';
+    let selectedObCard = '';
     let activeMatrixView = 'GENERAL';
+    let activeCaptureLineTab = 'UNPAID';
+    let companies = [];
+    let records = {}; // { "2026|RFC|03": { sat: {...}, diot: {...}, ..., _meta: {type, manager, incharge}, _conceptManual: {} } }
     let activeDetailRfc = '';
     let activeDetailPeriod = '';
     let currentViewerOp = '';
 
-    function normRfc(r) {
-      return String(r || '').toUpperCase().replace(/[^A-Z0-9Ñ&]/g, '').replace(/O/g, '0');
-    }
-
+    /* =========================================================================
+       UTILIDADES
+    ========================================================================= */
     function escapeHtml(s) {
-      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
-
+    function normRfc(r) {
+      return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+    function fuzzyRfcMatch(a, b) {
+      const x = normRfc(a).replace(/O/g, '0');
+      const y = normRfc(b).replace(/O/g, '0');
+      return x && y && x === y;
+    }
     function formatMoney(n) {
-      const val = Number(n) || 0;
-      return val.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+      const v = Number(n) || 0;
+      return v.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
     }
-
+    function formatDisplayDate(iso) {
+      if (!iso) return `17/${activePeriod}/${currentExerciseYear}`;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+        const [y, m, d] = iso.split('-');
+        return `${d}/${m}/${y}`;
+      }
+      return iso;
+    }
     function showToast(msg) {
       const el = document.getElementById('toast');
       if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 3000);
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
-    function getCompanyTypeBadge(type) {
-      const t = type || 'Interna';
-      if (t === 'Externa') return '<span class="inline-flex items-center text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded-md">Externa</span>';
-      if (t === 'Fisica') return '<span class="inline-flex items-center text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md">Física</span>';
-      return '<span class="inline-flex items-center text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-md">Interna</span>';
+    /* =========================================================================
+       PERSISTENCIA LOCALSTORAGE + HASH COMPARTIDO
+    ========================================================================= */
+    function saveState() {
+      try {
+        const payload = { currentExerciseYear, availableYears, activePeriod, companies, records };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) { console.warn('saveState error:', e); }
+    }
+
+    function loadState() {
+      try {
+        if (location.hash && location.hash.startsWith('#ctc=')) {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(5)))));
+          if (decoded && Array.isArray(decoded.companies) && decoded.companies.length) {
+            companies = decoded.companies;
+            records = decoded.records || {};
+            currentExerciseYear = decoded.currentExerciseYear || '2026';
+            availableYears = decoded.availableYears || ['2024','2025','2026','2027','2028'];
+            activePeriod = decoded.activePeriod || '03';
+            saveState();
+            return;
+          }
+        }
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          companies = Array.isArray(parsed.companies) && parsed.companies.length ? parsed.companies : [...DEFAULT_COMPANIES];
+          records = parsed.records || {};
+          currentExerciseYear = parsed.currentExerciseYear || '2026';
+          availableYears = Array.isArray(parsed.availableYears) && parsed.availableYears.length ? parsed.availableYears : ['2024','2025','2026','2027','2028'];
+          activePeriod = parsed.activePeriod || '03';
+        } else {
+          companies = [...DEFAULT_COMPANIES];
+          records = {};
+        }
+      } catch (e) {
+        companies = [...DEFAULT_COMPANIES];
+        records = {};
+      }
     }
 
     function createEmptyObligation() {
       return {
-        folio: '',
-        filedAt: '',
-        declarationType: 'NORMAL',
+        status: 'PENDING', // PENDING | FILED | NA
+        type: 'NORMAL',
+        operation: '',
         amount: 0,
         captureLine: '',
+        filedAt: '',
+        dueDate: '',
         paid: false,
         paidDate: '',
         notObligated: false,
@@ -612,121 +588,47 @@
       };
     }
 
-    function ensureRecord(rfc, period) {
-      const p = String(period || activePeriod).padStart(2, '0');
-      const key = `${currentExerciseYear}_${p}_${normRfc(rfc)}`;
-      if (!records[key]) {
-        records[key] = {};
-      }
+    function ensureRecord(rfc, period, year = currentExerciseYear) {
+      const key = `${year}|${rfc}|${period}`;
+      if (!records[key]) records[key] = {};
+      const rec = records[key];
       OBLIGATIONS.forEach(ob => {
-        if (!records[key][ob.key]) {
-          records[key][ob.key] = createEmptyObligation();
-        }
+        if (!rec[ob.key]) rec[ob.key] = createEmptyObligation();
       });
-      return records[key];
+      if (!rec._conceptManual) rec._conceptManual = {};
+      return rec;
     }
 
-    function getEffectiveCompanyMeta(c, period) {
-      const rec = ensureRecord(c.rfc, period || activePeriod);
+    function getEffectiveCompanyMeta(comp, period) {
+      const rec = ensureRecord(comp.rfc, period);
       const m = rec._meta || {};
       return {
-        manager: m.manager !== undefined ? m.manager : (c.manager || ''),
-        owner: m.owner !== undefined ? m.owner : (c.owner || ''),
-        type: m.type !== undefined ? m.type : (c.type || 'Interna')
+        type: (m.type || comp.type || 'EXTERNA').toUpperCase(),
+        manager: m.manager !== undefined ? m.manager : (comp.manager || ''),
+        incharge: m.incharge !== undefined ? m.incharge : (comp.incharge || '')
       };
     }
 
-    function isObligationCompleted(it) {
+    function isObligationCompleted(it, hasPayment) {
       if (!it) return false;
-      if (it.notObligated) return true;
-      return Boolean(it.folio || it.filedAt || it.paid || (Array.isArray(it.concepts) && it.concepts.length > 0));
+      if (it.notObligated || it.status === 'NA') return true;
+      if (it.status !== 'FILED') return false;
+      if (hasPayment && Number(it.amount) > 0 && !it.paid) return false;
+      return true;
     }
 
-    function isObligationUnpaid(it, ob) {
-      if (!it || it.notObligated || it.paid) return false;
-      if (ob && ob.hasPayment === false) return false;
-      return Number(it.amount) > 0;
+    function isObligationUnpaid(it, hasPayment) {
+      return Boolean(hasPayment && it && !it.notObligated && it.status === 'FILED' && Number(it.amount) > 0 && !it.paid);
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          companies, records, currentExerciseYear, availableYears, activePeriod
-        }));
-      } catch (e) {
-        console.error('Error guardando estado:', e);
-      }
-    }
-
-    function loadState() {
-      try {
-        const hash = location.hash || '';
-        if (hash.includes('ctcdata=')) {
-          const rawB64 = decodeURIComponent(hash.split('ctcdata=')[1].split('&')[0]);
-          const parsedHash = JSON.parse(decodeURIComponent(escape(atob(rawB64))));
-          if (Array.isArray(parsedHash.companies)) companies = parsedHash.companies;
-          if (parsedHash.records) records = parsedHash.records;
-          if (parsedHash.currentExerciseYear) currentExerciseYear = parsedHash.currentExerciseYear;
-          if (Array.isArray(parsedHash.availableYears) && parsedHash.availableYears.length) availableYears = parsedHash.availableYears;
-          if (parsedHash.activePeriod) activePeriod = parsedHash.activePeriod;
-          saveState();
-          return;
-        }
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed.companies)) companies = parsed.companies;
-          if (parsed.records) records = parsed.records;
-          if (parsed.currentExerciseYear) currentExerciseYear = parsed.currentExerciseYear;
-          if (Array.isArray(parsed.availableYears) && parsed.availableYears.length) availableYears = parsed.availableYears;
-          if (parsed.activePeriod) activePeriod = parsed.activePeriod;
-        }
-      } catch (e) {
-        console.error('Error cargando estado:', e);
-      }
-      if (companies.length === 0 || (companies.length === 1 && companies[0].rfc === 'ALU250620SV0')) {
-        companies = DEFAULT_COMPANIES.map(c => ({ ...c }));
-        saveState();
-      }
-    }
-
-    function addExerciseYear() {
-      const last = Math.max(...availableYears.map(y => Number(y) || 2026));
-      const next = String(last + 1);
-      if (!availableYears.includes(next)) {
-        availableYears.push(next);
-        availableYears.sort();
-      }
-      currentExerciseYear = next;
-      saveState();
-      populateFilters();
-      renderAll();
-      showToast(`Ejercicio ${next} agregado`);
-    }
-
-    function shareDataLink() {
-      try {
-        const payload = JSON.stringify({ companies, records, currentExerciseYear, activePeriod });
-        const b64 = btoa(unescape(encodeURIComponent(payload)));
-        const url = location.href.split('#')[0] + '#ctcdata=' + encodeURIComponent(b64);
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast('Link con todos tus datos copiado al portapapeles');
-      } catch (e) {
-        showToast('No se pudo generar el link');
-      }
-    }
-
-    /* INDEXEDDB PARA ACUSES PDF/XML */
+    /* =========================================================================
+       INDEXEDDB PARA ACUSES PDF/XML
+    ========================================================================= */
     function openVault() {
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         if (!window.indexedDB) return resolve(null);
         const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
+        req.onupgradeneeded = e => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
         };
@@ -734,18 +636,16 @@
         req.onerror = () => resolve(null);
       });
     }
-
     async function saveAcuseBlob(op, file) {
       const db = await openVault();
       if (!db || !op || !file) return;
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ name: file.name, type: file.type, blob: file }, 'OP_' + op);
+      tx.objectStore(STORE_NAME).put({ name: file.name, type: file.type, blob: file, savedAt: Date.now() }, 'OP_' + op);
     }
-
     async function getAcuseBlob(op) {
       const db = await openVault();
       if (!db || !op) return null;
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         const tx = db.transaction(STORE_NAME, 'readonly');
         const req = tx.objectStore(STORE_NAME).get('OP_' + op);
         req.onsuccess = () => resolve(req.result || null);
@@ -753,761 +653,592 @@
       });
     }
 
-    /* LECTURA AUTOMÁTICA DE PDF / XML */
-    function detectConcepts(text) {
-      const lower = text.toLowerCase();
-      const found = [];
-      if (lower.includes('isr retenciones por salarios')) found.push('ISR retenciones por salarios');
-      if (lower.includes('impuesto al valor agregado. personas morales') || lower.includes('iva personas morales')) found.push('IVA personas morales');
-      if (lower.includes('iva retenciones')) found.push('IVA retenciones');
-      if (lower.includes('isr personas morales')) found.push('ISR personas morales');
-      if (lower.includes('arrendamiento de inmuebles') || lower.includes('cuenta de terceros')) found.push('Ret. Arrendamiento / Terceros');
-      if (lower.includes('isr simplificado de confianza')) found.push('ISR RESICO PM');
-      if (lower.includes('iva simplificado de confianza')) found.push('IVA RESICO');
-      return found;
-    }
-
-    async function extractTextFromFile(file) {
-      if (/\.xml$/i.test(file.name)) return await file.text();
-      if (window.pdfjsLib && /\.pdf$/i.test(file.name)) {
-        const buf = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-        let full = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          full += content.items.map(it => it.str).join(' ') + '\n';
-        }
-        return full;
-      }
-      return '';
-    }
-
-    async function processAcuseFiles(fileList, forcedObKey) {
-      const files = Array.from(fileList || []);
-      if (!files.length) return;
-      let count = 0;
-
-      for (const file of files) {
-        try {
-          const txt = await extractTextFromFile(file);
-          const upper = txt.toUpperCase();
-
-          // RFC
-          const rfcMatch = upper.match(/\b([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\b/);
-          let matchedComp = null;
-          if (rfcMatch) {
-            const nr = normRfc(rfcMatch[1]);
-            matchedComp = companies.find(c => normRfc(c.rfc) === nr);
-            if (!matchedComp) {
-              matchedComp = { rfc: rfcMatch[1], name: rfcMatch[1], manager: '', owner: '', type: 'Interna', dueDay: 17 };
-              companies.push(matchedComp);
-            }
-          } else {
-            const selRfc = document.getElementById('filter-company').value;
-            matchedComp = companies.find(c => c.rfc === selRfc) || companies[0];
-          }
-          if (!matchedComp) continue;
-
-          // Detectar Ejercicio (Año) del PDF o nombre de archivo para permitir meses/años anteriores
-          let fileYear = currentExerciseYear;
-          const yrMatch = upper.match(/EJERCICIO[:\s]*(\d{4})/) || file.name.match(/\b(202[0-9])\b/);
-          if (yrMatch) {
-            fileYear = yrMatch[1];
-            if (!availableYears.includes(fileYear)) {
-              availableYears.push(fileYear);
-              availableYears.sort();
-            }
-          }
-
-          // Detectar Periodo (Mes) del PDF o del nombre del archivo
-          let period = activePeriod;
-          for (const [k, name] of Object.entries(MONTHS_ES)) {
-            if (new RegExp('PER[IÍ]ODO[^\\n]*' + name.toUpperCase(), 'i').test(upper) || new RegExp('\\b' + name.toUpperCase() + '\\b', 'i').test(file.name.toUpperCase())) {
-              period = k;
-              break;
-            }
-          }
-
-          // Obligación destino
-          let obKey = forcedObKey || 'sat';
-          if (!forcedObKey) {
-            if (/DIOT/i.test(file.name) || /TERCEROS.*DIOT/i.test(upper)) obKey = 'diot';
-            else if (/SUA|IMSS/i.test(file.name)) obKey = 'imss';
-            else if (/ISN/i.test(file.name)) obKey = 'isn';
-            else if (/ARRENDAMIENTO|CUENTA DE TERCEROS|RESICO/i.test(upper)) obKey = 'retprof';
-          }
-
-          // Tipo de declaración
-          const isComp = /COMPLEMENTARIA/i.test(upper);
-          const declType = isComp ? 'COMPLEMENTARIA' : 'NORMAL';
-
-          // Número de operación / Folio
-          const opMatch = upper.match(/(?:N[ÚU]MERO DE OPERACI[ÓO]N|NO\.?\s*DE OPERACI[ÓO]N)[^0-9]{0,20}(\d{8,16})/);
-          const folio = opMatch ? opMatch[1] : ((file.name.match(/(\d{9,16})/) || [])[1] || '');
-
-          // Importe a pagar
-          const amtMatch = upper.match(/IMPORTE TOTAL\s*A PAGAR[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
-          const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
-
-          // Línea de captura
-          const lcMatch = upper.match(/L[ÍI]NEA DE\s*CAPTURA[:\s]*([0-9A-Z]{4}\s+[0-9A-Z]{4}\s+[0-9A-Z]{4}\s+[0-9A-Z]{4}\s+[0-9A-Z]{4})/);
-          const captureLine = lcMatch ? lcMatch[1].replace(/\s+/g, ' ').trim() : '';
-
-          // Fecha presentación
-          const dateMatch = upper.match(/FECHA Y HORA DE PRESENTACI[ÓO]N[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
-          const filedAt = dateMatch ? `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}` : '';
-
-          const concepts = detectConcepts(txt);
-
-          const recKey = `${fileYear}_${period}_${normRfc(matchedComp.rfc)}`;
-          if (!records[recKey]) records[recKey] = {};
-          OBLIGATIONS.forEach(ob => { if (!records[recKey][ob.key]) records[recKey][ob.key] = createEmptyObligation(); });
-          const rec = records[recKey];
-
-          const cur = rec[obKey] || createEmptyObligation();
-          if (cur.folio && cur.folio !== folio) {
-            cur.history = cur.history || [];
-            cur.history.push({ folio: cur.folio, declarationType: cur.declarationType, amount: cur.amount, concepts: [...(cur.concepts || [])] });
-          }
-          cur.folio = folio || cur.folio;
-          cur.declarationType = declType;
-          cur.amount = amount;
-          cur.captureLine = captureLine || cur.captureLine;
-          cur.filedAt = filedAt || cur.filedAt;
-          const mergedConcepts = new Set([...(cur.concepts || []), ...concepts]);
-          cur.concepts = Array.from(mergedConcepts);
-          rec[obKey] = cur;
-
-          if (folio) await saveAcuseBlob(folio, file);
-          count++;
-        } catch (err) {
-          console.error('Error leyendo acuse:', err);
-        }
-      }
-
+    /* =========================================================================
+       FILTROS Y NAVEGACIÓN
+    ========================================================================= */
+    function addExerciseYear() {
+      const y = prompt('Escribe el año de ejercicio (ej. 2029):');
+      if (!y || !/^\d{4}$/.test(y.trim())) return;
+      const yr = y.trim();
+      if (!availableYears.includes(yr)) availableYears.push(yr);
+      availableYears.sort();
+      currentExerciseYear = yr;
       saveState();
       populateFilters();
       renderAll();
-      showToast(`${count} acuse(s) procesado(s) y sincronizados`);
+      showToast(`Año ${yr} agregado`);
     }
 
-    function handleGeneralAcuseUpload(e) {
-      processAcuseFiles(e.target.files, '');
-      e.target.value = '';
-    }
-
-    function handleCardAcuseUpload(e, obKey) {
-      processAcuseFiles(e.target.files, obKey);
-      e.target.value = '';
-    }
-
-    /* RENDERIZADO DE FILTROS Y TARJETAS */
-    function populateFilters() {
-      if (!availableYears.includes(currentExerciseYear)) {
-        availableYears.push(currentExerciseYear);
-        availableYears.sort();
-      }
-      const ySel = document.getElementById('filter-year');
-      ySel.innerHTML = availableYears.map(y => `<option value="${y}" ${y === currentExerciseYear ? 'selected' : ''}>${y}</option>`).join('');
-
-      const pSel = document.getElementById('filter-period');
-      pSel.innerHTML = MONTH_KEYS.map(k => `<option value="${k}" ${k === activePeriod ? 'selected' : ''}>${MONTHS_ES[k]} ${currentExerciseYear}</option>`).join('');
-
-      const tVal = document.getElementById('filter-type').value || 'ALL';
-      const mVal = document.getElementById('filter-manager').value || 'ALL';
-      const oVal = document.getElementById('filter-owner').value || 'ALL';
-
-      const matchingForDropdown = companies.filter(c => {
-        const meta = getEffectiveCompanyMeta(c, activePeriod);
-        if (tVal !== 'ALL' && meta.type !== tVal) return false;
-        if (mVal !== 'ALL' && meta.manager !== mVal) return false;
-        if (oVal !== 'ALL' && meta.owner !== oVal) return false;
-        return true;
-      });
-
-      const cSel = document.getElementById('filter-company');
-      const curC = cSel.value || 'ALL';
-      const validCurC = matchingForDropdown.some(c => c.rfc === curC) ? curC : 'ALL';
-      cSel.innerHTML = `<option value="ALL">Todas las Empresas (${matchingForDropdown.length})</option>` +
-        matchingForDropdown.map(c => `<option value="${escapeHtml(c.rfc)}" ${c.rfc === validCurC ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.rfc)})</option>`).join('');
-
-      const managers = [...new Set(companies.flatMap(c => [c.manager, getEffectiveCompanyMeta(c, activePeriod).manager]).filter(Boolean))];
-      const mSel = document.getElementById('filter-manager');
-      const curM = mSel.value || 'ALL';
-      mSel.innerHTML = `<option value="ALL">Todos los Gerentes</option>` + managers.map(m => `<option value="${escapeHtml(m)}" ${m === curM ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
-
-      const owners = [...new Set(companies.flatMap(c => [c.owner, getEffectiveCompanyMeta(c, activePeriod).owner]).filter(Boolean))];
-      const oSel = document.getElementById('filter-owner');
-      const curO = oSel.value || 'ALL';
-      oSel.innerHTML = `<option value="ALL">Todos los Encargados</option>` + owners.map(o => `<option value="${escapeHtml(o)}" ${o === curO ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
-    }
-
-    function onFilterChange() {
-      currentExerciseYear = document.getElementById('filter-year').value;
-      activePeriod = document.getElementById('filter-period').value;
-      document.getElementById('header-year-badge').textContent = `Ejercicio ${currentExerciseYear}`;
-      populateFilters();
+    function changeYear(yr) {
+      currentExerciseYear = yr;
       saveState();
       renderAll();
     }
 
     function goNextMonth() {
-      const next = activePeriod === '12' ? '01' : String(Number(activePeriod) + 1).padStart(2, '0');
-      activePeriod = next;
-      document.getElementById('filter-period').value = next;
+      const idx = MONTH_KEYS.indexOf(activePeriod);
+      activePeriod = MONTH_KEYS[(idx + 1) % 12];
       saveState();
+      const sel = document.getElementById('filter-period');
+      if (sel) sel.value = activePeriod;
       renderAll();
     }
 
+    function setMatrixView(view) {
+      activeMatrixView = view;
+      document.querySelectorAll('.mview-btn').forEach(btn => {
+        if (btn.dataset.mview === view) {
+          btn.className = 'mview-btn px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white';
+        } else {
+          btn.className = 'mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+        }
+      });
+      renderBoard();
+    }
+
+    function selectObligationCard(key) {
+      selectedObCard = selectedObCard === key ? '' : key;
+      renderAll();
+    }
     function clearObligationCardFilter() {
-      activeObligationFilter = '';
+      selectedObCard = '';
       renderAll();
     }
 
-    function selectObligationCard(obKey) {
-      activeObligationFilter = activeObligationFilter === obKey ? '' : obKey;
-      renderAll();
+    function populateFilters() {
+      const ySel = document.getElementById('filter-year');
+      if (ySel) {
+        ySel.innerHTML = availableYears.map(y => `<option value="${y}" ${y === currentExerciseYear ? 'selected' : ''}>${y}</option>`).join('');
+      }
+      const pSel = document.getElementById('filter-period');
+      if (pSel) {
+        pSel.innerHTML = MONTH_KEYS.map(m => `<option value="${m}" ${m === activePeriod ? 'selected' : ''}>${MONTHS_ES[m]} ${currentExerciseYear}</option>`).join('');
+      }
+      const managers = new Set();
+      const incharges = new Set();
+      companies.forEach(c => {
+        const meta = getEffectiveCompanyMeta(c, activePeriod);
+        if (meta.manager) managers.add(meta.manager);
+        if (meta.incharge) incharges.add(meta.incharge);
+      });
+      const mSel = document.getElementById('filter-manager');
+      const curM = mSel ? mSel.value : 'ALL';
+      if (mSel) {
+        mSel.innerHTML = `<option value="ALL">Todos los Gerentes</option>` + Array.from(managers).sort().map(m => `<option value="${escapeHtml(m)}" ${m === curM ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
+      }
+      const iSel = document.getElementById('filter-incharge');
+      const curI = iSel ? iSel.value : 'ALL';
+      if (iSel) {
+        iSel.innerHTML = `<option value="ALL">Todos los Encargados</option>` + Array.from(incharges).sort().map(i => `<option value="${escapeHtml(i)}" ${i === curI ? 'selected' : ''}>${escapeHtml(i)}</option>`).join('');
+      }
     }
 
-    function getFilteredCompanies() {
-      const cVal = document.getElementById('filter-company').value || 'ALL';
-      const tVal = document.getElementById('filter-type').value || 'ALL';
-      const mVal = document.getElementById('filter-manager').value || 'ALL';
-      const oVal = document.getElementById('filter-owner').value || 'ALL';
-      const sVal = document.getElementById('filter-status').value || 'ALL';
-      const qVal = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+    function getFilteredCompanies(ignoreCompanySelect = false) {
+      const typeVal = document.getElementById('filter-type')?.value || 'ALL';
+      const mgrVal = document.getElementById('filter-manager')?.value || 'ALL';
+      const incVal = document.getElementById('filter-incharge')?.value || 'ALL';
+      const stVal = document.getElementById('filter-status')?.value || 'ALL';
+      const compVal = ignoreCompanySelect ? 'ALL' : (document.getElementById('filter-company')?.value || 'ALL');
+      const q = (document.getElementById('filter-search')?.value || '').trim().toUpperCase();
 
       return companies.filter(c => {
         const meta = getEffectiveCompanyMeta(c, activePeriod);
-        if (cVal !== 'ALL' && c.rfc !== cVal) return false;
-        if (tVal !== 'ALL' && meta.type !== tVal) return false;
-        if (mVal !== 'ALL' && meta.manager !== mVal) return false;
-        if (oVal !== 'ALL' && meta.owner !== oVal) return false;
-        if (qVal && !(`${c.rfc} ${c.name} ${meta.manager} ${meta.owner} ${meta.type}`.toLowerCase().includes(qVal))) return false;
-        if (sVal !== 'ALL') {
+        if (typeVal !== 'ALL' && meta.type !== typeVal) return false;
+        if (mgrVal !== 'ALL' && meta.manager !== mgrVal) return false;
+        if (incVal !== 'ALL' && meta.incharge !== incVal) return false;
+        if (compVal !== 'ALL' && c.rfc !== compVal) return false;
+        if (q && !c.rfc.toUpperCase().includes(q) && !c.name.toUpperCase().includes(q)) return false;
+
+        if (stVal !== 'ALL') {
           const rec = ensureRecord(c.rfc, activePeriod);
-          const obs = activeObligationFilter ? OBLIGATIONS.filter(o => o.key === activeObligationFilter) : OBLIGATIONS;
-          const hasUnpaid = obs.some(ob => isObligationUnpaid(rec[ob.key], ob));
-          const allDone = obs.every(ob => isObligationCompleted(rec[ob.key]));
-          if (sVal === 'UNPAID' && !hasUnpaid) return false;
-          if (sVal === 'DONE' && !allDone) return false;
-          if (sVal === 'PENDING' && allDone && !hasUnpaid) return false;
+          const allDone = OBLIGATIONS.every(ob => isObligationCompleted(rec[ob.key], ob.hasPayment));
+          const anyUnpaid = OBLIGATIONS.some(ob => isObligationUnpaid(rec[ob.key], ob.hasPayment));
+          if (stVal === 'COMPLETE' && !allDone) return false;
+          if (stVal === 'PENDING' && allDone) return false;
+          if (stVal === 'UNPAID' && !anyUnpaid) return false;
         }
         return true;
       });
     }
 
-    function renderObligationCards(list) {
+    /* =========================================================================
+       RENDERIZADO PRINCIPAL
+    ========================================================================= */
+    function renderObligationCards() {
       const grid = document.getElementById('obligation-cards-grid');
       if (!grid) return;
+      const comps = getFilteredCompanies();
       grid.innerHTML = OBLIGATIONS.map(ob => {
-        let missing = 0;
-        list.forEach(c => {
-          const rec = ensureRecord(c.rfc, activePeriod);
-          if (!isObligationCompleted(rec[ob.key])) missing++;
-        });
-        const isSelected = activeObligationFilter === ob.key;
-        const isDone = list.length > 0 && missing === 0;
-        const cardCls = isSelected
-          ? 'bg-ctc-50 border-ctc-700 ring-2 ring-ctc-200'
-          : (isDone ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100/70' : 'bg-amber-50/60 border-amber-200 hover:bg-amber-50');
-        const badgeCls = isDone
-          ? 'bg-emerald-100 text-emerald-800'
-          : 'bg-amber-100 text-amber-800';
-        const badgeTxt = isDone ? '✓ Listo' : 'Pend.';
-        const countCls = isDone ? 'text-emerald-800' : 'text-amber-800';
-
+        const missing = comps.filter(c => !isObligationCompleted(ensureRecord(c.rfc, activePeriod)[ob.key], ob.hasPayment)).length;
+        const isSel = selectedObCard === ob.key;
+        const done = missing === 0;
         return `
-          <label onclick="selectObligationCard('${ob.key}')" class="block rounded-2xl border p-3.5 cursor-pointer transition select-none ${cardCls}">
-            <div class="flex items-center justify-between gap-2 mb-2">
+          <div onclick="selectObligationCard('${ob.key}')" class="cursor-pointer rounded-2xl border p-3.5 transition ${isSel ? 'ctc-card-selected' : (done ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50' : 'border-amber-200 bg-amber-50/50 hover:bg-amber-50')}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
               <span class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.short)}</span>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${done ? '✓ Listo' : 'Pend.'}</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold ${countCls}">${missing} faltantes</span>
-              <span class="text-[11px] font-bold text-ctc-800 underline decoration-dotted">${escapeHtml(ob.uploadLabel)}</span>
+              <span class="text-[11px] font-bold ${done ? 'text-emerald-700' : 'text-amber-800'}">${missing} faltantes</span>
+              <label onclick="event.stopPropagation()" class="text-[11px] font-extrabold text-ctc-900 underline cursor-pointer">
+                ${escapeHtml(ob.uploadLabel)}
+                <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, '${ob.key}'); this.value='';" />
+              </label>
             </div>
-            <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="sr-only" onchange="handleCardAcuseUpload(event, '${ob.key}')" />
-          </label>`;
+          </div>
+        `;
       }).join('');
     }
 
-    function setMatrixView(view) {
-      activeMatrixView = view || 'GENERAL';
-      document.querySelectorAll('#matrix-view-tabs button[data-mview]').forEach(btn => {
-        const isActive = btn.getAttribute('data-mview') === activeMatrixView;
-        btn.className = isActive
-          ? 'px-3 py-1.5 rounded-full text-xs font-extrabold transition bg-ctc-900 text-white shadow-sm'
-          : 'px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200';
-      });
-      renderBoard(getFilteredCompanies());
+    function setCaptureLineTab(tab) {
+      activeCaptureLineTab = tab;
+      const bUnpaid = document.getElementById('cl-tab-unpaid');
+      const bAll = document.getElementById('cl-tab-all');
+      if (bUnpaid && bAll) {
+        if (tab === 'UNPAID') {
+          bUnpaid.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white transition';
+          bAll.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-600 hover:text-slate-900 transition';
+        } else {
+          bAll.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white transition';
+          bUnpaid.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+      renderCaptureLinesAndCalendar();
     }
 
-    function renderBoard(list) {
-      const thead = document.getElementById('board-thead');
-      const tbody = document.getElementById('board-tbody');
-      document.getElementById('board-count').textContent = `${list.length} registros`;
+    function scrollToPayments() {
+      const sec = document.getElementById('capture-lines-section');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
-      if (activeMatrixView !== 'GENERAL') {
-        const ob = OBLIGATIONS.find(o => o.key === activeMatrixView) || OBLIGATIONS[0];
-        document.getElementById('board-title').textContent = `Matriz Ene–Dic ${currentExerciseYear} — ${ob.short}`;
-        thead.innerHTML = `
-          <tr>
-            <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
-            ${MONTH_KEYS.map(m => `<th class="px-2 py-3 min-w-[115px] text-center">${MONTHS_ES[m].slice(0, 3)}</th>`).join('')}
-          </tr>`;
+    function markLinePaid(rfc, period, obKey) {
+      const rec = ensureRecord(rfc, period);
+      const it = rec[obKey];
+      if (!it) return;
+      it.paid = true;
+      it.paidDate = new Date().toISOString().slice(0, 10);
+      saveState();
+      renderAll();
+      showToast('✔ Línea marcada como pagada');
+    }
 
-        tbody.innerHTML = list.map(c => {
-          const monthCells = MONTH_KEYS.map(m => {
-            const rec = ensureRecord(c.rfc, m);
-            const it = rec[ob.key] || createEmptyObligation();
-            const unpaid = isObligationUnpaid(it, ob);
-            const done = isObligationCompleted(it);
-            if (it.notObligated) {
-              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-2 text-[10px] font-bold text-slate-500">N/A</button></td>`;
-            }
-            if (unpaid) {
-              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-rose-200 bg-rose-50 px-1.5 py-2 flex flex-col items-center gap-0.5"><span class="text-[10px] font-extrabold text-rose-800">$ Falta Pago</span><span class="text-[9px] font-bold text-rose-700">${formatMoney(it.amount)}</span></button></td>`;
-            }
-            if (done) {
-              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-2 flex flex-col items-center gap-0.5"><span class="text-[10px] font-extrabold text-emerald-800">${it.paid ? '✔ Pagado' : '✔ Listo'}</span><span class="text-[9px] font-bold ${it.declarationType === 'COMPLEMENTARIA' ? 'text-amber-700' : 'text-blue-700'}">${it.declarationType === 'COMPLEMENTARIA' ? 'COMP.' : 'NORMAL'}</span></button></td>`;
-            }
-            return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 px-1.5 py-2 text-[10px] font-bold text-amber-800">⏳ Pend.</button></td>`;
-          }).join('');
+    function getCaptureLineItems() {
+      const items = [];
+      getFilteredCompanies().forEach(c => {
+        const rec = ensureRecord(c.rfc, activePeriod);
+        OBLIGATIONS.forEach(ob => {
+          if (!ob.hasPayment) return;
+          const it = rec[ob.key];
+          if (!it || it.notObligated) return;
+          const hasAmountOrLine = Number(it.amount) > 0 || Boolean(it.captureLine);
+          if (!hasAmountOrLine) return;
+          if (activeCaptureLineTab === 'UNPAID' && it.paid) return;
+          const dueDate = it.dueDate || `${currentExerciseYear}-${activePeriod}-17`;
+          items.push({
+            rfc: c.rfc, name: c.name, period: activePeriod, obKey: ob.key, obShort: ob.short,
+            amount: Number(it.amount) || 0, captureLine: it.captureLine || 'Sin línea',
+            dueDate, paid: Boolean(it.paid), operation: it.operation || ''
+          });
+        });
+      });
+      return items;
+    }
 
-          return `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="sticky-col-left px-3 py-2.5 align-top">
-                <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-left group">
-                  <div class="text-xs font-extrabold text-slate-900 group-hover:text-ctc-800 group-hover:underline">${escapeHtml(c.rfc)}</div>
-                  <div class="text-xs font-semibold text-slate-700 group-hover:text-ctc-800">${escapeHtml(c.name)}</div>
-                </button>
-              </td>
-              ${monthCells}
-            </tr>`;
-        }).join('');
+    function renderCaptureLinesAndCalendar() {
+      const grid = document.getElementById('capture-lines-grid');
+      const calSua = document.getElementById('cal-sua-isn-dates');
+      const calSat = document.getElementById('cal-sat-dates');
+      const floatBadge = document.getElementById('floating-payments-count');
+      if (!grid) return;
 
-        syncFixedScrollbar();
+      const items = getCaptureLineItems();
+      const unpaidCount = items.filter(i => !i.paid).length;
+      if (floatBadge) {
+        if (unpaidCount > 0) {
+          floatBadge.textContent = String(unpaidCount);
+          floatBadge.classList.remove('hidden');
+        } else {
+          floatBadge.classList.add('hidden');
+        }
+      }
+
+      const byDate = {};
+      const suaDates = new Set();
+      const satDates = new Set();
+      items.forEach(it => {
+        const dLabel = formatDisplayDate(it.dueDate);
+        if (!byDate[dLabel]) byDate[dLabel] = [];
+        byDate[dLabel].push(it);
+        if (it.obKey === 'imss' || it.obKey === 'isn') suaDates.add(dLabel);
+        else satDates.add(dLabel);
+      });
+
+      if (calSua) {
+        calSua.innerHTML = suaDates.size
+          ? Array.from(suaDates).map(d => `<span class="px-2 py-0.5 rounded-full bg-white border border-purple-300 text-purple-900 font-bold text-[11px]">*${escapeHtml(d)}</span>`).join('')
+          : 'Sin líneas de captura con fecha en este periodo';
+      }
+      if (calSat) {
+        calSat.innerHTML = satDates.size
+          ? Array.from(satDates).map(d => `<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-900 font-bold text-[11px]">*${escapeHtml(d)}</span>`).join('')
+          : 'Sin líneas de captura con fecha en este periodo';
+      }
+
+      const dateKeys = Object.keys(byDate).sort();
+      if (!dateKeys.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-3 text-center">No hay líneas de captura ${activeCaptureLineTab === 'UNPAID' ? 'pendientes de pago' : 'registradas'} en este periodo.</div>`;
         return;
       }
 
-      document.getElementById('board-title').textContent = `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`;
-      thead.innerHTML = `
-        <tr>
-          <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
-          <th class="px-3 py-3 min-w-[140px]">Gerente / Encargado</th>
-          <th class="px-3 py-3 min-w-[120px]">Vencimiento SAT</th>
-          <th class="px-3 py-3 min-w-[180px] text-center">1. SAT (ISR / IVA)</th>
-          <th class="px-3 py-3 min-w-[155px] text-center">2. DIOT</th>
-          <th class="px-3 py-3 min-w-[155px] text-center">3. Cont. Electrónica</th>
-          <th class="px-3 py-3 min-w-[155px] text-center">4. IMSS (SUA)</th>
-          <th class="px-3 py-3 min-w-[155px] text-center">5. ISN (Nómina)</th>
-          <th class="px-3 py-3 min-w-[175px] text-center">6. Ret. / RESICO</th>
-        </tr>`;
-
-      tbody.innerHTML = list.map(c => {
-        const rec = ensureRecord(c.rfc, activePeriod);
-        const meta = getEffectiveCompanyMeta(c, activePeriod);
-        const mNext = activePeriod === '12' ? '01' : String(Number(activePeriod) + 1).padStart(2, '0');
-        const yNext = activePeriod === '12' ? String(Number(currentExerciseYear) + 1) : currentExerciseYear;
-        const dueTxt = `${String(c.dueDay || 17).padStart(2, '0')}/${mNext}/${yNext}`;
-
-        const cells = OBLIGATIONS.map(ob => {
-          const it = rec[ob.key] || createEmptyObligation();
-          const done = isObligationCompleted(it);
-          const unpaid = isObligationUnpaid(it, ob);
-          const typeBadge = it.declarationType === 'COMPLEMENTARIA'
-            ? `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">COMPLEMENTARIA</span>`
-            : `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">NORMAL</span>`;
-          const conceptsTxt = (it.concepts && it.concepts.length)
-            ? `<div class="text-[10px] text-slate-600 truncate max-w-[160px]" title="${escapeHtml(it.concepts.join(', '))}">${escapeHtml(it.concepts.join(', '))}</div>`
-            : '';
-
-          if (it.notObligated) {
-            return `<td class="px-2 py-2.5 text-center"><div onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-[11px] font-bold text-slate-500 cursor-pointer">No obligado</div></td>`;
-          }
-          if (unpaid) {
-            return `
-              <td class="px-2 py-2.5 text-center">
-                <div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 flex flex-col items-center gap-1">
-                  <span class="text-[11px] font-extrabold text-rose-800">$ Falta Pago</span>
-                  ${typeBadge}
-                  ${it.folio ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.folio)}')" class="text-[11px] font-bold text-blue-700 underline">${escapeHtml(it.folio)}</button>` : ''}
-                  ${conceptsTxt}
-                  <span class="text-[11px] font-extrabold text-rose-900">${formatMoney(it.amount)}</span>
-                  <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-[10px] font-bold text-ctc-800 hover:underline">Editar / Pagar</button>
-                </div>
-              </td>`;
-          }
-          if (done) {
-            return `
-              <td class="px-2 py-2.5 text-center">
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 flex flex-col items-center gap-1">
-                  <span class="text-[11px] font-extrabold text-emerald-800">${it.paid ? '✔ Pagado' : '✔ Listo'}</span>
-                  ${typeBadge}
-                  ${it.folio ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.folio)}')" class="text-[11px] font-bold text-blue-700 underline">${escapeHtml(it.folio)}</button>` : ''}
-                  ${conceptsTxt}
-                  ${Number(it.amount) > 0 ? `<span class="text-[11px] font-extrabold text-emerald-900">${formatMoney(it.amount)}</span>` : ''}
-                  ${it.paidDate ? `<span class="text-[10px] text-emerald-700">Pagó: ${escapeHtml(it.paidDate)}</span>` : ''}
-                </div>
-              </td>`;
-          }
-          return `
-            <td class="px-2 py-2.5 text-center">
-              <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="w-full rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 px-2 py-2.5 flex flex-col items-center gap-0.5 transition">
-                <span class="text-[11px] font-extrabold text-amber-800">⏳ Pendiente</span>
-                <span class="text-[10px] text-amber-700">Clic para capturar</span>
-              </button>
-            </td>`;
-        }).join('');
-
+      grid.innerHTML = dateKeys.map(dLabel => {
+        const list = byDate[dLabel];
+        const total = list.reduce((acc, x) => acc + x.amount, 0);
+        const rowsHtml = list.map(it => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold text-slate-900 truncate">${escapeHtml(it.name)} (${escapeHtml(it.rfc)})</div>
+              <div class="text-[10px] text-slate-500 truncate">${escapeHtml(it.obShort)} • ${MONTHS_ES[it.period]} • LC: <span class="font-mono font-semibold text-slate-700">${escapeHtml(it.captureLine)}</span></div>
+              ${it.operation ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.operation)}')" class="mt-0.5 text-[10px] font-bold text-indigo-700 hover:underline">Ver acuse (${escapeHtml(it.operation)})</button>` : ''}
+            </div>
+            <div class="text-right shrink-0 space-y-1">
+              <div class="text-xs font-extrabold text-slate-900">${formatMoney(it.amount)}</div>
+              ${it.paid
+                ? '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✔ Pagada</span>'
+                : `<button type="button" onclick="markLinePaid('${escapeHtml(it.rfc)}','${it.period}','${it.obKey}')" class="px-2.5 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold transition">Marcar Pagada</button>`}
+            </div>
+          </div>
+        `).join('');
         return `
-          <tr class="hover:bg-slate-50 transition">
-            <td class="sticky-col-left px-3 py-3 align-top">
-              <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-left group">
-                <div class="text-xs font-extrabold text-slate-900 group-hover:text-ctc-800 group-hover:underline">${escapeHtml(c.rfc)}</div>
-                <div class="text-xs font-semibold text-slate-700 group-hover:text-ctc-800">${escapeHtml(c.name)}</div>
-              </button>
-              <div class="mt-1.5 flex items-center flex-wrap gap-1.5">
-                ${getCompanyTypeBadge(meta.type)}
-                <button type="button" onclick="removeCompany('${escapeHtml(c.rfc)}')" class="inline-flex items-center text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md">Quitar de aquí</button>
-              </div>
-            </td>
-            <td class="px-3 py-3 align-top text-xs">
-              <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-left hover:underline" title="Clic para editar gerente/encargado de este mes">
-                <div><span class="text-slate-400">Ger:</span> <b>${escapeHtml(meta.manager || '—')}</b></div>
-                <div><span class="text-slate-400">Enc:</span> <b>${escapeHtml(meta.owner || '—')}</b></div>
-              </button>
-            </td>
-            <td class="px-3 py-3 align-top">
-              <div class="text-xs font-extrabold text-slate-800">${dueTxt}</div>
-              <span class="inline-block mt-1 text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">⏳ En tiempo</span>
-            </td>
-            ${cells}
-          </tr>`;
+          <div class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <span class="text-xs font-extrabold text-slate-800">Vence: ${escapeHtml(dLabel)}</span>
+              <span class="text-xs font-extrabold text-ctc-900">${formatMoney(total)}</span>
+            </div>
+            <div class="space-y-2">${rowsHtml}</div>
+          </div>
+        `;
       }).join('');
+    }
 
+    function renderBoard() {
+      const thead = document.getElementById('board-thead');
+      const tbody = document.getElementById('board-tbody');
+      const title = document.getElementById('board-title');
+      const badge = document.getElementById('board-count-badge');
+      const comps = getFilteredCompanies();
+      if (title) title.textContent = activeMatrixView === 'GENERAL'
+        ? `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`
+        : `Matriz Anual Ene–Dic (${activeMatrixView.toUpperCase()}) — ${currentExerciseYear}`;
+      if (badge) badge.textContent = `${comps.length} registros`;
+
+      if (activeMatrixView === 'GENERAL') {
+        const cols = selectedObCard ? OBLIGATIONS.filter(o => o.key === selectedObCard) : OBLIGATIONS;
+        thead.innerHTML = `
+          <tr>
+            <th class="px-3 py-3 sticky left-0 bg-ctc-900 z-30 min-w-[230px]">RFC / Contribuyente</th>
+            <th class="px-3 py-3 min-w-[140px]">Gerente / Encargado</th>
+            ${cols.map(o => `<th class="px-3 py-3 text-center min-w-[140px]">${escapeHtml(o.short)}</th>`).join('')}
+          </tr>
+        `;
+        tbody.innerHTML = comps.map(c => {
+          const meta = getEffectiveCompanyMeta(c, activePeriod);
+          const rec = ensureRecord(c.rfc, activePeriod);
+          const badgeColor = meta.type === 'INTERNA' ? 'bg-purple-100 text-purple-800' : meta.type === 'FISICA' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-3 py-2.5 sticky left-0 bg-white z-10 border-r border-slate-200 cursor-pointer">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-slate-900">${escapeHtml(c.rfc)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${badgeColor}">${escapeHtml(meta.type)}</span>
+                </div>
+                <div class="text-[11px] text-slate-600 font-medium">${escapeHtml(c.name)}</div>
+              </td>
+              <td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-3 py-2.5 cursor-pointer text-[11px]">
+                <div><span class="text-slate-400">Ger:</span> <span class="font-bold">${escapeHtml(meta.manager || '—')}</span></div>
+                <div><span class="text-slate-400">Enc:</span> <span class="font-bold">${escapeHtml(meta.incharge || '—')}</span></div>
+              </td>
+              ${cols.map(ob => {
+                const it = rec[ob.key];
+                if (it.notObligated || it.status === 'NA') {
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-bold text-slate-500">No aplica</div></td>`;
+                }
+                if (isObligationUnpaid(it, ob.hasPayment)) {
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div>${it.operation ? `<button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-indigo-700 underline font-bold">${escapeHtml(it.operation)}</button>` : ''}</div></td>`;
+                }
+                if (it.status === 'FILED') {
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div>${it.operation ? `<button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-indigo-700 underline font-bold">${escapeHtml(it.operation)}</button>` : ''}</div></td>`;
+                }
+                return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-bold text-amber-800">⏳ Pendiente<div class="text-[9px] font-normal text-amber-700">Clic para capturar</div></div></td>`;
+              }).join('')}
+            </tr>
+          `;
+        }).join('');
+      } else {
+        const ob = OBLIGATIONS.find(o => o.key === activeMatrixView) || OBLIGATIONS[0];
+        thead.innerHTML = `
+          <tr>
+            <th class="px-3 py-3 sticky left-0 bg-ctc-900 z-30 min-w-[230px]">RFC / Contribuyente</th>
+            ${MONTH_KEYS.map(m => `<th class="px-2 py-3 text-center min-w-[82px]">${MONTHS_ES[m].slice(0,3)}</th>`).join('')}
+          </tr>
+        `;
+        tbody.innerHTML = comps.map(c => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-200">
+              <div class="font-extrabold text-slate-900">${escapeHtml(c.rfc)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(c.name)}</div>
+            </td>
+            ${MONTH_KEYS.map(m => {
+              const it = ensureRecord(c.rfc, m)[ob.key];
+              let cls = 'bg-amber-50 text-amber-800 border-amber-200';
+              let txt = 'Pend.';
+              if (it.notObligated || it.status === 'NA') { cls = 'bg-slate-100 text-slate-500 border-slate-200'; txt = 'N/A'; }
+              else if (isObligationUnpaid(it, ob.hasPayment)) { cls = 'bg-rose-50 text-rose-700 border-rose-200'; txt = 'Pago'; }
+              else if (it.status === 'FILED') { cls = 'bg-emerald-50 text-emerald-700 border-emerald-200'; txt = '✔'; }
+              return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 text-[10px] font-extrabold">${txt}</div></td>`;
+            }).join('')}
+          </tr>
+        `).join('');
+      }
       syncFixedScrollbar();
     }
 
     function renderAll() {
-      const list = getFilteredCompanies();
-      renderObligationCards(list);
-      renderBoard(list);
+      const hb = document.getElementById('header-year-badge');
+      if (hb) hb.textContent = `Ejercicio ${currentExerciseYear}`;
+      populateFilters();
+
+      // Sincroniza selector de empresas con los demás filtros
+      const cSel = document.getElementById('filter-company');
+      if (cSel) {
+        const curC = cSel.value || 'ALL';
+        const available = getFilteredCompanies(true);
+        cSel.innerHTML = `<option value="ALL">Todas las Empresas (${available.length})</option>` +
+          available.map(c => `<option value="${escapeHtml(c.rfc)}" ${c.rfc === curC ? 'selected' : ''}>${escapeHtml(c.rfc)} — ${escapeHtml(c.name)}</option>`).join('');
+      }
+
+      renderObligationCards();
+      renderCaptureLinesAndCalendar();
+      renderBoard();
     }
 
-    /* MODAL DETALLE + CHECKLIST DE CONCEPTOS */
+    /* =========================================================================
+       MODAL DETALLE (CHECKLIST + META POR MES)
+    ========================================================================= */
     function openDetailModal(rfc, period) {
       activeDetailRfc = rfc;
       activeDetailPeriod = period;
-      const cmp = companies.find(c => c.rfc === rfc);
+      const comp = companies.find(c => c.rfc === rfc);
+      if (!comp) return;
+      const meta = getEffectiveCompanyMeta(comp, period);
       const rec = ensureRecord(rfc, period);
-      const meta = getEffectiveCompanyMeta(cmp || { rfc, type: 'Interna', manager: '', owner: '' }, period);
-      document.getElementById('detail-modal-title').textContent = `${cmp ? cmp.name : rfc} (${rfc})`;
-      document.getElementById('detail-modal-subtitle').textContent = `Periodo: ${MONTHS_ES[period]} ${currentExerciseYear} — Checklist de impuestos, folios, importes y estatus`;
+      document.getElementById('detail-modal-rfc').textContent = `${comp.rfc} • ${MONTHS_ES[period]} ${currentExerciseYear}`;
+      document.getElementById('detail-modal-title').textContent = comp.name;
 
-      const metaEditorStrip = `
-        <div class="rounded-2xl border border-indigo-200 bg-white p-3.5 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">
-              Tipo de empresa y responsables — ${MONTHS_ES[period]} ${currentExerciseYear}
-            </div>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
-              <input type="checkbox" id="d-meta-apply-global" /> Aplicar también como base para otros meses
-            </label>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tipo de Empresa</label>
-              <select id="d-meta-type" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 font-semibold">
-                <option value="Interna" ${meta.type === 'Interna' ? 'selected' : ''}>Interna</option>
-                <option value="Externa" ${meta.type === 'Externa' ? 'selected' : ''}>Externa</option>
-                <option value="Fisica" ${meta.type === 'Fisica' ? 'selected' : ''}>Física</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Gerente (${MONTHS_ES[period]})</label>
-              <input id="d-meta-manager" type="text" value="${escapeHtml(meta.manager)}" placeholder="Ej. CARLOS" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 uppercase font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Encargado (${MONTHS_ES[period]})</label>
-              <input id="d-meta-owner" type="text" value="${escapeHtml(meta.owner)}" placeholder="Ej. ANDREA" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 uppercase font-semibold" />
-            </div>
-          </div>
-        </div>`;
+      const presentedConcepts = new Set();
+      OBLIGATIONS.forEach(ob => (rec[ob.key].concepts || []).forEach(id => presentedConcepts.add(id)));
 
-      const allDetectedConcepts = new Set();
-      OBLIGATIONS.forEach(ob => {
-        const it = rec[ob.key];
-        if (it && Array.isArray(it.concepts)) it.concepts.forEach(lbl => allDetectedConcepts.add(lbl.toLowerCase()));
-      });
-      const manualMap = rec._manualConcepts || {};
-      const assignedForCmp = getAssignedObligationsForCompany(cmp);
-      const assignedSet = new Set(assignedForCmp.map(x => x.toLowerCase()));
-      const checklistItems = assignedForCmp.length > 0
-        ? assignedForCmp.map(lbl => {
-            const low = lbl.toLowerCase();
-            const id = low.replace(/[^a-z0-9]+/g, '_');
-            const obKey = /sua|imss/.test(low) ? 'imss' : (/isn/.test(low) ? 'isn' : (/arrendamiento|resico|serv\. prof|terceros/.test(low) ? 'retprof' : 'sat'));
-            return { id, label: lbl, obKey };
-          })
-        : CONCEPT_CHECKLIST;
-
-      const conceptsStrip = `
-        <div class="rounded-2xl border border-ctc-200 bg-ctc-50/40 p-3.5 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-ctc-900">
-              Obligaciones asignadas (${checklistItems.length}) — ${MONTHS_ES[period]} ${currentExerciseYear}
-            </div>
-            <span class="text-[10px] font-semibold text-slate-500">Clic en cada cuadrito para marcar Listo / N/A si no aplica</span>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            ${checklistItems.map(cc => {
-              const detectedInPdf = Array.from(allDetectedConcepts).some(dc => dc.includes(cc.label.toLowerCase().slice(0, 10)) || cc.label.toLowerCase().includes(dc.slice(0, 10))) ||
-                (cc.label.toLowerCase().includes('sua') && isObligationCompleted(rec.imss) && !rec.imss?.notObligated) ||
-                (cc.label.toLowerCase().includes('isn') && isObligationCompleted(rec.isn) && !rec.isn?.notObligated);
-              const manualState = manualMap[cc.id];
-              let cls = 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100';
-              let statusTxt = '⏳ Falta';
-              if (detectedInPdf) { cls = 'bg-emerald-50 border-emerald-300 text-emerald-800'; statusTxt = '✔ Presentado'; }
-              else if (manualState === 'na') { cls = 'bg-slate-100 border-slate-300 text-slate-600'; statusTxt = 'No aplica / Listo'; }
-              else if (manualState === 'done') { cls = 'bg-emerald-50 border-emerald-300 text-emerald-800'; statusTxt = '✔ Listo (manual)'; }
-              return `
-                <button type="button" onclick="toggleConceptManualState('${escapeHtml(rfc)}','${period}','${cc.id}')" class="rounded-xl border px-2.5 py-2 flex flex-col items-center justify-center text-center gap-0.5 transition cursor-pointer ${cls}">
-                  <span class="text-[10px] font-extrabold leading-tight">${escapeHtml(cc.label)}</span>
-                  <span class="text-[11px] font-extrabold mt-0.5">${statusTxt}</span>
-                </button>`;
-            }).join('')}
-          </div>
-        </div>`;
-
-      const summaryStrip = `
-        <div class="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">Resumen del mes — ${MONTHS_ES[period]} ${currentExerciseYear}</div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            ${OBLIGATIONS.map(ob => {
-              const it = rec[ob.key] || createEmptyObligation();
-              const unpaid = isObligationUnpaid(it, ob);
-              const done = isObligationCompleted(it);
-              let cls = 'bg-amber-50 border-amber-200 text-amber-900';
-              let txt = '⏳ Pendiente';
-              if (it.notObligated) { cls = 'bg-slate-100 border-slate-300 text-slate-600'; txt = 'No obligado'; }
-              else if (unpaid) { cls = 'bg-rose-50 border-rose-200 text-rose-800'; txt = '$ Falta Pago'; }
-              else if (done) { cls = 'bg-emerald-50 border-emerald-300 text-emerald-800'; txt = it.paid ? '✔ Pagado' : '✔ Listo'; }
-              return `<div class="rounded-xl border p-2 text-center ${cls}"><div class="text-[10px] font-extrabold">${escapeHtml(ob.short)}</div><div class="text-[11px] font-extrabold mt-0.5">${txt}</div></div>`;
-            }).join('')}
-          </div>
-        </div>`;
-
-      const formsHtml = OBLIGATIONS.map(ob => {
-        const it = rec[ob.key] || createEmptyObligation();
+      const checklistHtml = CONCEPT_CHECKLIST.map(cc => {
+        const autoDone = presentedConcepts.has(cc.id);
+        const manual = rec._conceptManual[cc.id];
+        let cls = 'border-amber-300 bg-amber-50 text-amber-900';
+        let st = '⏳ Falta';
+        if (autoDone) { cls = 'border-emerald-300 bg-emerald-50 text-emerald-800'; st = '✔ Presentado'; }
+        else if (manual === 'DONE') { cls = 'border-emerald-300 bg-emerald-50 text-emerald-800'; st = '✔ Listo (manual)'; }
+        else if (manual === 'NA') { cls = 'border-slate-300 bg-slate-100 text-slate-600'; st = 'N/A este mes'; }
         return `
-          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.label)}</div>
-              <div class="flex items-center gap-3 text-xs">
-                <label class="inline-flex items-center gap-1.5 font-semibold text-slate-600 cursor-pointer">
-                  <input type="checkbox" id="d-na-${ob.key}" ${it.notObligated ? 'checked' : ''} /> No obligado
-                </label>
-                <label class="inline-flex items-center gap-1.5 font-bold text-emerald-700 cursor-pointer">
-                  <input type="checkbox" id="d-paid-${ob.key}" ${it.paid ? 'checked' : ''} /> Pagado / Liquidado
-                </label>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">No. Operación / Folio</label>
-                <input id="d-folio-${ob.key}" value="${escapeHtml(it.folio)}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Fecha Presentación</label>
-                <input id="d-filed-${ob.key}" type="date" value="${escapeHtml(it.filedAt)}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tipo Declaración</label>
-                <select id="d-type-${ob.key}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 font-semibold">
-                  <option value="NORMAL" ${it.declarationType !== 'COMPLEMENTARIA' ? 'selected' : ''}>NORMAL</option>
-                  <option value="COMPLEMENTARIA" ${it.declarationType === 'COMPLEMENTARIA' ? 'selected' : ''}>COMPLEMENTARIA</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Importe ($)</label>
-                <input id="d-amount-${ob.key}" type="number" step="0.01" value="${Number(it.amount) || 0}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Línea de Captura</label>
-                <input id="d-lc-${ob.key}" value="${escapeHtml(it.captureLine)}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Fecha Pago Bancario</label>
-                <input id="d-paiddate-${ob.key}" type="date" value="${escapeHtml(it.paidDate)}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5" />
-              </div>
-            </div>
-            ${(it.history && it.history.length) ? `<div class="text-[11px] bg-amber-50 border border-amber-200 rounded-xl p-2 text-amber-900"><b>Historial previo:</b> ${it.history.map(h => `${h.declarationType} (${h.folio} — ${formatMoney(h.amount)})`).join(' • ')}</div>` : ''}
-          </div>`;
+          <button type="button" onclick="toggleConceptManual('${cc.id}')" class="rounded-xl border p-2 text-left transition ${cls}">
+            <div class="text-[11px] font-extrabold leading-tight">${escapeHtml(cc.label)}</div>
+            <div class="text-[10px] font-bold mt-0.5">${st}</div>
+          </button>
+        `;
       }).join('');
 
-      document.getElementById('detail-obligations-container').innerHTML = metaEditorStrip + conceptsStrip + summaryStrip + formsHtml;
+      document.getElementById('detail-modal-body').innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Responsables de ${MONTHS_ES[period]} ${currentExerciseYear}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="dm-type" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold">
+              <option value="INTERNA" ${meta.type === 'INTERNA' ? 'selected' : ''}>INTERNA</option>
+              <option value="EXTERNA" ${meta.type === 'EXTERNA' ? 'selected' : ''}>EXTERNA</option>
+              <option value="FISICA" ${meta.type === 'FISICA' ? 'selected' : ''}>FISICA</option>
+            </select>
+            <input id="dm-manager" value="${escapeHtml(meta.manager)}" placeholder="Gerente" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+            <input id="dm-incharge" value="${escapeHtml(meta.incharge)}" placeholder="Encargado" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] text-slate-600 flex items-center gap-1.5"><input type="checkbox" id="dm-apply-base" /> Actualizar también como base para otros meses</label>
+            <button type="button" onclick="saveDetailMeta()" class="px-3 py-1 rounded-lg bg-ctc-900 text-white text-[11px] font-bold">Guardar responsables</button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Checklist de Conceptos / Impuestos (clic para alternar Listo / N/A / Falta)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${checklistHtml}</div>
+        </div>
+
+        <div class="space-y-2">
+          ${OBLIGATIONS.map(ob => {
+            const it = rec[ob.key];
+            return `
+              <div class="bg-white border border-slate-200 rounded-2xl p-3 grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
+                <div class="md:col-span-2">
+                  <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.label)}</div>
+                  ${it.operation ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] font-bold text-indigo-700 underline">Ver acuse ${escapeHtml(it.operation)}</button>` : ''}
+                </div>
+                <select onchange="updateObField('${ob.key}','status',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold">
+                  <option value="PENDING" ${it.status === 'PENDING' ? 'selected' : ''}>Pendiente</option>
+                  <option value="FILED" ${it.status === 'FILED' ? 'selected' : ''}>Presentado</option>
+                  <option value="NA" ${it.status === 'NA' ? 'selected' : ''}>No aplica</option>
+                </select>
+                <input value="${escapeHtml(it.operation)}" placeholder="Folio / Operación" onchange="updateObField('${ob.key}','operation',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+                <input type="number" step="0.01" value="${it.amount || ''}" placeholder="$ Importe" onchange="updateObField('${ob.key}','amount',parseFloat(this.value)||0)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+                <label class="text-[11px] font-bold flex items-center gap-1 justify-end"><input type="checkbox" ${it.paid ? 'checked' : ''} onchange="updateObField('${ob.key}','paid',this.checked)" /> Pagada</label>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
       document.getElementById('detail-modal').classList.remove('hidden');
-      document.getElementById('detail-modal').classList.add('flex');
     }
 
     function closeDetailModal() {
       document.getElementById('detail-modal').classList.add('hidden');
-      document.getElementById('detail-modal').classList.remove('flex');
     }
-
-    function toggleConceptManualState(rfc, period, conceptId) {
-      const rec = ensureRecord(rfc, period);
-      if (!rec._manualConcepts) rec._manualConcepts = {};
-      const cur = rec._manualConcepts[conceptId];
-      if (!cur) rec._manualConcepts[conceptId] = 'na';
-      else if (cur === 'na') rec._manualConcepts[conceptId] = 'done';
-      else delete rec._manualConcepts[conceptId];
-      saveState();
-      openDetailModal(rfc, period);
-    }
-
-    function saveDetailModal() {
+    function toggleConceptManual(cid) {
       const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
-      const cmp = companies.find(c => c.rfc === activeDetailRfc);
-      const newType = document.getElementById('d-meta-type')?.value || 'Interna';
-      const newManager = (document.getElementById('d-meta-manager')?.value || '').trim().toUpperCase();
-      const newOwner = (document.getElementById('d-meta-owner')?.value || '').trim().toUpperCase();
-      const applyGlobal = Boolean(document.getElementById('d-meta-apply-global')?.checked);
-
-      rec._meta = { type: newType, manager: newManager, owner: newOwner };
-      if (applyGlobal && cmp) {
-        cmp.type = newType;
-        cmp.manager = newManager;
-        cmp.owner = newOwner;
-      }
-
-      OBLIGATIONS.forEach(ob => {
-        const it = rec[ob.key] || createEmptyObligation();
-        it.notObligated = document.getElementById(`d-na-${ob.key}`).checked;
-        it.paid = document.getElementById(`d-paid-${ob.key}`).checked;
-        it.folio = document.getElementById(`d-folio-${ob.key}`).value.trim();
-        it.filedAt = document.getElementById(`d-filed-${ob.key}`).value;
-        it.declarationType = document.getElementById(`d-type-${ob.key}`).value;
-        it.amount = Number(document.getElementById(`d-amount-${ob.key}`).value) || 0;
-        it.captureLine = document.getElementById(`d-lc-${ob.key}`).value.trim();
-        it.paidDate = document.getElementById(`d-paiddate-${ob.key}`).value;
-        rec[ob.key] = it;
-      });
+      const cur = rec._conceptManual[cid] || '';
+      rec._conceptManual[cid] = cur === '' ? 'DONE' : cur === 'DONE' ? 'NA' : '';
       saveState();
-      closeDetailModal();
-      populateFilters();
-      renderAll();
-      showToast('Cambios guardados');
+      openDetailModal(activeDetailRfc, activeDetailPeriod);
     }
-
-    /* NUEVA EMPRESA / ELIMINAR */
-    function openNewCompanyModal() {
-      document.getElementById('new-company-modal').classList.remove('hidden');
-      document.getElementById('new-company-modal').classList.add('flex');
-    }
-    function closeNewCompanyModal() {
-      document.getElementById('new-company-modal').classList.add('hidden');
-      document.getElementById('new-company-modal').classList.remove('flex');
-    }
-    function saveNewCompany() {
-      const rfc = document.getElementById('nc-rfc').value.trim().toUpperCase();
-      const name = document.getElementById('nc-name').value.trim();
-      if (!rfc || !name) return showToast('Escribe RFC y Razón Social');
-      if (!companies.some(c => normRfc(c.rfc) === normRfc(rfc))) {
-        companies.push({
-          rfc, name,
-          manager: document.getElementById('nc-manager').value.trim().toUpperCase(),
-          owner: document.getElementById('nc-owner').value.trim().toUpperCase(),
-          type: document.getElementById('nc-type').value,
-          dueDay: Number(document.getElementById('nc-day').value) || 17
-        });
+    function saveDetailMeta() {
+      const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
+      const type = document.getElementById('dm-type').value;
+      const manager = document.getElementById('dm-manager').value.trim().toUpperCase();
+      const incharge = document.getElementById('dm-incharge').value.trim().toUpperCase();
+      rec._meta = { type, manager, incharge };
+      if (document.getElementById('dm-apply-base').checked) {
+        const comp = companies.find(c => c.rfc === activeDetailRfc);
+        if (comp) { comp.type = type; comp.manager = manager; comp.incharge = incharge; }
       }
       saveState();
-      closeNewCompanyModal();
-      populateFilters();
       renderAll();
-      showToast('Empresa agregada');
+      showToast('Responsables actualizados');
     }
-    function removeCompany(rfc) {
-      companies = companies.filter(c => c.rfc !== rfc);
+    function updateObField(obKey, field, val) {
+      const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
+      rec[obKey][field] = val;
+      if (field === 'status' && val === 'NA') rec[obKey].notObligated = true;
+      if (field === 'status' && val !== 'NA') rec[obKey].notObligated = false;
       saveState();
-      populateFilters();
       renderAll();
-      showToast('Empresa quitada');
-    }
-    function confirmClearAll() {
-      companies = [];
-      records = {};
-      saveState();
-      populateFilters();
-      renderAll();
-      showToast('Tabla limpiada');
     }
 
-    /* VISOR DE ACUSES */
-    function findRecordInfoByOp(op) {
-      for (const [key, rec] of Object.entries(records || {})) {
-        for (const ob of OBLIGATIONS) {
-          const it = rec && rec[ob.key];
-          if (it && String(it.folio || '').trim() === String(op).trim()) {
-            const parts = key.split('_');
-            const yr = parts[0] || currentExerciseYear;
-            const mo = parts[1] || activePeriod;
-            const rfcKey = parts.slice(2).join('_');
-            const cmp = companies.find(c => normRfc(c.rfc) === rfcKey);
-            return { cmp, ob, it, year: yr, period: mo };
+    /* =========================================================================
+       LECTURA AUTOMÁTICA DE ACUSES PDF / XML
+    ========================================================================= */
+    function detectConcepts(text) {
+      const u = String(text || '').toUpperCase();
+      return CONCEPT_CHECKLIST.filter(c => c.keywords.some(k => u.includes(k))).map(c => c.id);
+    }
+
+    async function extractPdfText(file) {
+      if (!window.pdfjsLib) return '';
+      const ab = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+      let full = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const p = await pdf.getPage(i);
+        const tc = await p.getTextContent();
+        full += tc.items.map(it => it.str).join(' ') + '\n';
+      }
+      return full;
+    }
+
+    async function processAcuseFiles(fileList, forcedObKey = '') {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let processed = 0;
+      for (const file of files) {
+        try {
+          const isPdf = /\.pdf$/i.test(file.name);
+          const txt = isPdf ? await extractPdfText(file) : await file.text();
+          const upper = (file.name + ' ' + txt).toUpperCase();
+
+          // Detecta RFC
+          let matchedComp = companies.find(c => upper.includes(normRfc(c.rfc)) || upper.replace(/O/g,'0').includes(normRfc(c.rfc).replace(/O/g,'0')));
+          if (!matchedComp) {
+            const mRfc = upper.match(/\b([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\b/);
+            if (mRfc) matchedComp = companies.find(c => fuzzyRfcMatch(c.rfc, mRfc[1]));
           }
-        }
+          if (!matchedComp) continue;
+
+          // Detecta obligación
+          let obKey = forcedObKey || 'sat';
+          if (!forcedObKey) {
+            if (/SUA|IMSS|SIPARE|INFONAVIT|CUOTAS OBRERO/.test(upper)) obKey = 'imss';
+            else if (/ISN|SOBRE N[ÓO]MINAS|IMPUESTO SOBRE NOMINA/.test(upper)) obKey = 'isn';
+            else if (/DIOT|OPERACIONES CON TERCEROS/.test(upper)) obKey = 'diot';
+            else if (/BALANZA|CAT[ÁA]LOGO DE CUENTAS|CONTABILIDAD ELECTR/.test(upper)) obKey = 'cont';
+            else if (/RESICO|SIMPLIFICADO DE CONFIANZA|SERVICIOS PROFESIONALES/.test(upper)) obKey = 'retprof';
+          }
+
+          // Detecta periodo y año
+          let period = activePeriod;
+          MONTH_KEYS.forEach(mk => {
+            if (upper.includes(MONTHS_ES[mk].toUpperCase())) period = mk;
+          });
+          const yrMatch = upper.match(/EJERCICIO[:\s]*(20\d{2})/) || upper.match(/\b(202[4-9]|203\d)\b/);
+          const year = yrMatch ? yrMatch[1] : currentExerciseYear;
+          if (!availableYears.includes(year)) availableYears.push(year);
+
+          // Operación, importe, línea de captura, vencimiento
+          const opMatch = upper.match(/N[ÚU]MERO DE OPERACI[ÓO]N[:\s]*(\d{8,16})/) || file.name.match(/(\d{10,16})/);
+          const op = opMatch ? opMatch[1] : '';
+          const amtMatch = upper.match(/IMPORTE TOTAL\s*A PAGAR[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
+          const amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
+          const lcMatch = upper.match(/L[ÍI]NEA DE\s*CAPTURA[:\s]*([A-Z0-9 ]{18,28})/);
+          const captureLine = lcMatch ? lcMatch[1].trim() : '';
+          const vigMatch = upper.match(/VIGENTE HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
+          const dueDate = vigMatch ? `${vigMatch[3]}-${vigMatch[2]}-${vigMatch[1]}` : '';
+          const isComp = /COMPLEMENTARIA/.test(upper);
+
+          const rec = ensureRecord(matchedComp.rfc, period, year);
+          const cur = rec[obKey];
+          cur.status = 'FILED';
+          cur.type = isComp ? 'COMPLEMENTARIA' : 'NORMAL';
+          if (op) { cur.operation = op; await saveAcuseBlob(op, file); }
+          if (amount > 0) cur.amount = amount;
+          if (captureLine) cur.captureLine = captureLine;
+          if (dueDate) cur.dueDate = dueDate;
+          const merged = new Set([...(cur.concepts || []), ...detectConcepts(txt)]);
+          cur.concepts = Array.from(merged);
+          processed++;
+          showToast(`✔ ${matchedComp.rfc} • ${obKey.toUpperCase()} • ${MONTHS_ES[period]} ${year}`);
+        } catch (err) { console.error(err); }
       }
-      return null;
+      saveState();
+      renderAll();
+      if (!processed) showToast('No se detectó un RFC coincidente en los archivos');
     }
 
-    async function handleViewerAttachFile(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file || !currentViewerOp) return;
-      await saveAcuseBlob(currentViewerOp, file);
-      e.target.value = '';
-      showToast('Acuse vinculado a la operación ' + currentViewerOp);
-      openAcuseViewer(currentViewerOp);
-    }
-
+    /* =========================================================================
+       VISOR DE ACUSES CON PDF.JS
+    ========================================================================= */
     async function openAcuseViewer(op) {
       currentViewerOp = op;
-      document.getElementById('viewer-title').textContent = `Operación: ${op}`;
-      const body = document.getElementById('viewer-body');
-      const dl = document.getElementById('viewer-download-btn');
+      const modal = document.getElementById('acuse-viewer-modal');
+      const title = document.getElementById('acuse-viewer-title');
+      const body = document.getElementById('acuse-viewer-body');
+      const dl = document.getElementById('acuse-viewer-download');
+      title.textContent = `Operación: ${op}`;
+      body.innerHTML = '<div class="text-xs text-slate-500 py-8">Cargando acuse...</div>';
       dl.classList.add('hidden');
-      body.innerHTML = `<div class="text-xs text-slate-500">Buscando acuse vinculado...</div>`;
-      document.getElementById('acuse-viewer-modal').classList.remove('hidden');
-      document.getElementById('acuse-viewer-modal').classList.add('flex');
+      modal.classList.remove('hidden');
 
       const record = await getAcuseBlob(op);
       if (!record || !record.blob) {
-        const info = findRecordInfoByOp(op);
-        const summaryCard = info ? `
-          <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-sm mb-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-slate-900">${escapeHtml(info.cmp ? info.cmp.name : 'Contribuyente')}</div>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${info.it.declarationType === 'COMPLEMENTARIA' ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}">${escapeHtml(info.it.declarationType || 'NORMAL')}</span>
-            </div>
-            <div class="text-[11px] text-slate-600"><b>Obligación:</b> ${escapeHtml(info.ob.label)} (${escapeHtml(MONTHS_ES[info.period] || info.period)} ${escapeHtml(info.year)})</div>
-            <div class="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-100">
-              <div><span class="text-slate-400">Importe:</span> <b class="text-slate-900">${formatMoney(info.it.amount)}</b></div>
-              <div><span class="text-slate-400">Presentación:</span> <b>${escapeHtml(info.it.filedAt || '—')}</b></div>
-              <div class="col-span-2"><span class="text-slate-400">Línea de captura:</span> <b class="font-mono">${escapeHtml(info.it.captureLine || '—')}</b></div>
-              <div class="col-span-2"><span class="text-slate-400">Estatus pago:</span> <b>${info.it.paid ? ('✔ Pagado' + (info.it.paidDate ? ' (' + escapeHtml(info.it.paidDate) + ')' : '')) : (Number(info.it.amount) > 0 ? '$ Falta Pago' : '✔ Sin pago / En ceros')}</b></div>
-              ${(info.it.concepts && info.it.concepts.length) ? `<div class="col-span-2"><span class="text-slate-400">Conceptos:</span> <b>${escapeHtml(info.it.concepts.join(', '))}</b></div>` : ''}
-            </div>
-          </div>` : '';
-        body.innerHTML = `<div class="flex flex-col items-center text-center max-w-md p-4 text-xs text-slate-600">
-          ${summaryCard}
-          <div class="text-2xl mb-1">📄</div>
-          <div class="font-extrabold text-slate-900 mb-1">PDF/XML no incluido en el link</div>
-          <p>Los archivos PDF/XML se guardan localmente en cada navegador. Puedes ver arriba el resumen completo de la operación o usar el botón <b>📎 Adjuntar / Reemplazar PDF o XML</b> de abajo para cargarlo aquí.</p>
-        </div>`;
+        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">Operación ${escapeHtml(op)}</div><p class="text-xs text-slate-500 max-w-sm">Este folio aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
         return;
       }
 
@@ -1517,336 +1248,376 @@
       dl.classList.remove('hidden');
 
       if ((record.type || '').includes('pdf') || /\.pdf$/i.test(record.name || '')) {
-        if (window.pdfjsLib) {
-          body.innerHTML = `<div id="pdf-canvas-container" class="w-full max-h-[65vh] overflow-y-auto space-y-3 p-2 flex flex-col items-center"></div>`;
-          const container = document.getElementById('pdf-canvas-container');
-          try {
-            const arrayBuf = await record.blob.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
-            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-              const page = await pdf.getPage(pageNum);
-              const viewport = page.getViewport({ scale: 1.5 });
-              const canvas = document.createElement('canvas');
-              canvas.width = viewport.width;
-              canvas.height = viewport.height;
-              canvas.className = 'w-full max-w-[780px] h-auto rounded-xl border border-slate-300 shadow-sm bg-white';
-              container.appendChild(canvas);
-              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-            }
-          } catch (err) {
-            container.innerHTML = `<div class="text-center p-6 text-xs text-slate-600">
-              <div class="font-extrabold text-slate-900 mb-1">No se pudo previsualizar aquí</div>
-              <p>Usa el botón verde <b>Descargar Acuse</b> de abajo para abrir el PDF en tu equipo.</p>
-            </div>`;
-          }
-        } else {
-          body.innerHTML = `<div class="text-center p-6 text-xs text-slate-600">
-            <div class="font-extrabold text-slate-900 mb-1">PDF listo para descargar</div>
-            <p>Haz clic en el botón verde <b>Descargar Acuse</b> de abajo para abrir el archivo.</p>
-          </div>`;
+        const ab = await record.blob.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+        body.innerHTML = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const vp = page.getViewport({ scale: 1.3 });
+          const canvas = document.createElement('canvas');
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          canvas.className = 'max-w-full h-auto rounded-lg shadow bg-white';
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          body.appendChild(canvas);
         }
       } else {
-        const xmlText = await record.blob.text();
-        body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(xmlText)}</pre>`;
+        const txt = await record.blob.text();
+        body.innerHTML = `<pre class="w-full max-h-[65vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(txt)}</pre>`;
       }
     }
-
     function closeAcuseViewer() {
       document.getElementById('acuse-viewer-modal').classList.add('hidden');
-      document.getElementById('acuse-viewer-modal').classList.remove('flex');
+    }
+    async function attachAcuseToViewer(file) {
+      if (!file || !currentViewerOp) return;
+      await saveAcuseBlob(currentViewerOp, file);
+      openAcuseViewer(currentViewerOp);
+      showToast('Acuse vinculado correctamente');
     }
 
+    /* =========================================================================
+       EXCEL, RESPALDO, COMPARTIR Y UTILIDADES
+    ========================================================================= */
     function triggerExcelImport() {
-      const inp = document.getElementById('import-excel-input');
-      if (inp) {
-        inp.value = '';
-        inp.click();
-      }
+      document.getElementById('excel-import-input')?.click();
     }
-
     function openPasteExcelModal() {
       document.getElementById('paste-excel-modal').classList.remove('hidden');
-      document.getElementById('paste-excel-modal').classList.add('flex');
     }
-
     function closePasteExcelModal() {
       document.getElementById('paste-excel-modal').classList.add('hidden');
-      document.getElementById('paste-excel-modal').classList.remove('flex');
     }
-
-    function importParsedRows(data) {
-      let addedCompanies = 0;
-      let updatedObs = 0;
-
-      data.forEach(row => {
-        const getCol = (...keys) => {
-          for (const k of Object.keys(row)) {
-            const normK = k.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            if (keys.includes(normK)) return String(row[k] ?? '').trim();
-          }
-          return '';
-        };
-
-        const rfcRaw = getCol('RFC').toUpperCase();
-        const nameRaw = getCol('RAZON SOCIAL', 'EMPRESA', 'NOMBRE', 'CONTRIBUYENTE') || rfcRaw;
-        const obligRaw = getCol('OBLIGACION', 'CONCEPTO', 'IMPUESTO');
-        const managerRaw = getCol('GERENTE').toUpperCase();
-        const ownerRaw = getCol('ENCARGADO').toUpperCase();
-        const typeRaw = getCol('TIPO') || 'Interna';
-        const dueDayRaw = Number(getCol('VENCIMIENTO', 'DIA')) || 17;
-
-        if (!rfcRaw && !nameRaw) return;
-
-        let cmp = rfcRaw ? companies.find(c => normRfc(c.rfc) === normRfc(rfcRaw)) : null;
-        if (!cmp && nameRaw) {
-          cmp = companies.find(c => c.name.trim().toUpperCase() === nameRaw.toUpperCase());
-        }
-        if (!cmp && rfcRaw) {
-          cmp = {
-            rfc: rfcRaw,
-            name: nameRaw || rfcRaw,
-            manager: managerRaw,
-            owner: ownerRaw,
-            type: typeRaw,
-            dueDay: dueDayRaw
-          };
-          companies.push(cmp);
-          addedCompanies++;
-        } else if (cmp) {
-          if (managerRaw && !cmp.manager) cmp.manager = managerRaw;
-          if (ownerRaw && !cmp.owner) cmp.owner = ownerRaw;
-        }
-
-        if (cmp && obligRaw && obligRaw.toUpperCase() !== 'N/A') {
-          const rec = ensureRecord(cmp.rfc, activePeriod);
-          const obUpper = obligRaw.toUpperCase();
-          const targetOb = /SUA|IMSS/.test(obUpper) ? 'imss'
-            : (/ISN/.test(obUpper) ? 'isn'
-            : (/DIOT/.test(obUpper) ? 'diot'
-            : (/CONT/.test(obUpper) ? 'cont'
-            : (/ARRENDAMIENTO|TERCEROS|RESICO|SERVICIOS PROFESIONALES/.test(obUpper) ? 'retprof' : 'sat'))));
-          rec[targetOb] = rec[targetOb] || createEmptyObligation();
-          rec[targetOb].concepts = Array.from(new Set([...(rec[targetOb].concepts || []), obligRaw]));
-          updatedObs++;
+    function importFromPastedExcel() {
+      const txt = document.getElementById('paste-excel-textarea').value.trim();
+      if (!txt) return;
+      const lines = txt.split(/\r?\n/).map(l => l.split('\t').map(x => x.trim()));
+      let added = 0;
+      lines.forEach(cols => {
+        if (cols.length < 2) return;
+        const rfc = normRfc(cols[0]);
+        if (rfc.length < 10 || rfc === 'RFC') return;
+        if (!companies.find(c => normRfc(c.rfc) === rfc)) {
+          companies.push({ rfc, name: cols[1] || rfc, manager: (cols[2] || '').toUpperCase(), incharge: (cols[3] || '').toUpperCase(), type: (cols[4] || 'EXTERNA').toUpperCase() });
+          added++;
         }
       });
-
       saveState();
-      populateFilters();
-      renderAll();
-      showToast(`${addedCompanies} empresa(s) nueva(s) y ${updatedObs} obligación(es) importada(s)`);
-    }
-
-    function processPastedExcel() {
-      const raw = (document.getElementById('paste-excel-textarea').value || '').trim();
-      if (!raw) return showToast('Pega primero los datos de tu Excel');
-      const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
-      if (lines.length < 2) return showToast('Incluye la fila de encabezados y al menos una fila de datos');
-      const sep = lines[0].includes('\t') ? '\t' : ',';
-      const headers = lines[0].split(sep).map(h => h.trim());
-      const rows = lines.slice(1).map(line => {
-        const cols = line.split(sep);
-        const obj = {};
-        headers.forEach((h, i) => { obj[h] = (cols[i] || '').trim(); });
-        return obj;
-      });
-      importParsedRows(rows);
-      document.getElementById('paste-excel-textarea').value = '';
       closePasteExcelModal();
+      renderAll();
+      showToast(`✔ ${added} empresa(s) agregadas`);
     }
 
-    function handleImportExcel(e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      if (!window.XLSX) {
-        showToast('Librería Excel no disponible — usa "Pegar desde Excel"');
+    function handleImportExcel(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        let added = 0;
+        rows.forEach(r => {
+          const rfc = normRfc(r.RFC || r.rfc || r['R.F.C.']);
+          const name = String(r['RAZÓN SOCIAL'] || r['RAZON SOCIAL'] || r.Nombre || r.Empresa || '').trim();
+          if (rfc.length >= 10 && !companies.find(c => normRfc(c.rfc) === rfc)) {
+            companies.push({ rfc, name: name || rfc, manager: String(r.GERENTE || '').toUpperCase(), incharge: String(r.ENCARGADO || '').toUpperCase(), type: String(r.TIPO || r.CLASIFICACION || 'EXTERNA').toUpperCase() });
+            added++;
+          }
+        });
+        saveState();
+        renderAll();
+        showToast(`✔ Excel importado: ${added} nuevas empresas`);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportToExcel() {
+      openExportCenterModal();
+    }
+
+    function openExportCenterModal() {
+      const lbl = document.getElementById('exp-year-label');
+      if (lbl) lbl.textContent = currentExerciseYear;
+      document.getElementById('export-center-modal').classList.remove('hidden');
+    }
+
+    function closeExportCenterModal() {
+      document.getElementById('export-center-modal').classList.add('hidden');
+    }
+
+    // Convierte el SVG oficial de CTConsultoría a PNG Base64 para incrustarlo en PDF
+    function getOfficialLogoDataUrl() {
+      return new Promise((resolve) => {
+        try {
+          const svgEl = document.getElementById('ctc-official-logo-svg');
+          if (!svgEl) return resolve(null);
+          const xml = new XMLSerializer().serializeToString(svgEl);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 280;
+            canvas.height = 260;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.onerror = () => resolve(null);
+          img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+        } catch (_) { resolve(null); }
+      });
+    }
+
+    function buildExportDataset(scope) {
+      const comps = getFilteredCompanies();
+      if (scope === 'CAPTURE_LINES') {
+        const items = getCaptureLineItems();
+        return {
+          title: `Vencimientos de Líneas de Captura — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`,
+          filename: `Lineas_Captura_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}`,
+          headers: ['RFC', 'Razón Social', 'Obligación', 'Vencimiento', 'Línea de Captura', 'Importe', 'Estatus'],
+          rows: items.map(it => [
+            it.rfc, it.name, it.obShort, formatDisplayDate(it.dueDate),
+            it.captureLine, formatMoney(it.amount), it.paid ? 'PAGADA' : 'PENDIENTE'
+          ])
+        };
+      }
+
+      if (scope === 'MISSING') {
+        const rows = [];
+        comps.forEach(c => {
+          const rec = ensureRecord(c.rfc, activePeriod);
+          OBLIGATIONS.forEach(ob => {
+            const it = rec[ob.key];
+            if (!isObligationCompleted(it, ob.hasPayment)) {
+              rows.push([
+                c.rfc, c.name, `${MONTHS_ES[activePeriod]} ${currentExerciseYear}`, ob.short,
+                isObligationUnpaid(it, ob.hasPayment) ? `FALTA PAGO (${formatMoney(it.amount)})` : 'PENDIENTE',
+                it.dueDate ? formatDisplayDate(it.dueDate) : '—'
+              ]);
+            }
+          });
+        });
+        return {
+          title: `Obligaciones Faltantes / Pendientes — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`,
+          filename: `Faltantes_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}`,
+          headers: ['RFC', 'Razón Social', 'Periodo', 'Obligación', 'Estatus', 'Vencimiento'],
+          rows
+        };
+      }
+
+      if (scope === 'YEAR_ALL') {
+        const headers = ['RFC', 'Razón Social', 'Obligación', ...MONTH_KEYS.map(m => MONTHS_ES[m].slice(0, 3))];
+        const rows = [];
+        comps.forEach(c => {
+          OBLIGATIONS.forEach(ob => {
+            const line = [c.rfc, c.name, ob.short];
+            MONTH_KEYS.forEach(m => {
+              const it = ensureRecord(c.rfc, m)[ob.key];
+              line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? 'OK' : 'PEND');
+            });
+            rows.push(line);
+          });
+        });
+        return {
+          title: `Control Anual por Meses (Ene–Dic) — ${currentExerciseYear}`,
+          filename: `Control_Anual_CTC_${currentExerciseYear}`,
+          headers, rows
+        };
+      }
+
+      if (['sat','diot','cont','imss','isn','retprof'].includes(scope)) {
+        const ob = OBLIGATIONS.find(o => o.key === scope);
+        const headers = ['RFC', 'Razón Social', ...MONTH_KEYS.map(m => MONTHS_ES[m].slice(0, 3))];
+        const rows = comps.map(c => {
+          const line = [c.rfc, c.name];
+          MONTH_KEYS.forEach(m => {
+            const it = ensureRecord(c.rfc, m)[scope];
+            line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? 'OK' : 'PEND');
+          });
+          return line;
+        });
+        return {
+          title: `Reporte Anual ${ob.short} — ${currentExerciseYear}`,
+          filename: `Reporte_${scope.toUpperCase()}_CTC_${currentExerciseYear}`,
+          headers, rows
+        };
+      }
+
+      // MONTH (por defecto)
+      return {
+        title: `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`,
+        filename: `Control_Obligaciones_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}`,
+        headers: ['RFC', 'Razón Social', 'Tipo', 'Gerente', 'Encargado', ...OBLIGATIONS.map(o => o.short)],
+        rows: comps.map(c => {
+          const meta = getEffectiveCompanyMeta(c, activePeriod);
+          const rec = ensureRecord(c.rfc, activePeriod);
+          return [
+            c.rfc, c.name, meta.type, meta.manager, meta.incharge,
+            ...OBLIGATIONS.map(ob => {
+              const it = rec[ob.key];
+              return it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? `PAGO (${formatMoney(it.amount)})` : it.status === 'FILED' ? 'PRESENTADO' : 'PENDIENTE';
+            })
+          ];
+        })
+      };
+    }
+
+    async function runCustomExport(format) {
+      const scope = document.getElementById('exp-scope')?.value || 'MONTH';
+      const ds = buildExportDataset(scope);
+      if (!ds.rows.length) {
+        return showToast('No hay registros para exportar en esta selección');
+      }
+
+      if (format === 'EXCEL') {
+        const aoa = [ds.headers, ...ds.rows];
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Reporte_CTC');
+        XLSX.writeFile(wb, `${ds.filename}.xlsx`);
+        showToast('✔ Excel descargado correctamente');
+        closeExportCenterModal();
         return;
       }
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const wb = XLSX.read(ev.target.result, { type: 'array' });
-          const sheetName = wb.SheetNames[0];
-          const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
-          importParsedRows(data);
-        } catch (err) {
-          console.error(err);
-          showToast('Error al leer Excel — prueba con "📋 Pegar desde Excel"');
-        }
-      };
-      reader.readAsArrayBuffer(f);
-      e.target.value = '';
+
+      // PDF con Logo CTConsultoría
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast('Cargando librería PDF, intenta en un segundo...');
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      const logoUrl = await getOfficialLogoDataUrl();
+      if (logoUrl) {
+        doc.addImage(logoUrl, 'PNG', 32, 16, 48, 44);
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(75, 14, 78);
+      doc.text('CTConsultoría — Control de Obligaciones', 90, 34);
+      doc.setFontSize(10);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`${ds.title}  |  Generado: ${new Date().toLocaleDateString('es-MX')}`, 90, 50);
+
+      doc.autoTable({
+        startY: 70,
+        head: [ds.headers],
+        body: ds.rows,
+        styles: { fontSize: ds.headers.length > 10 ? 6.5 : 7.5, cellPadding: 3 },
+        headStyles: { fillColor: [38, 9, 68], textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+
+      doc.save(`${ds.filename}.pdf`);
+      showToast('✔ PDF descargado con logo CTConsultoría');
+      closeExportCenterModal();
     }
 
-    function downloadBackupJson() {
-      const blob = new Blob([JSON.stringify({ companies, records, currentExerciseYear, activePeriod }, null, 2)], { type: 'application/json' });
+    function exportCaptureLinesPdf() {
+      const sel = document.getElementById('exp-scope');
+      if (sel) sel.value = 'CAPTURE_LINES';
+      runCustomExport('PDF');
+    }
+
+    function exportCaptureLinesExcel() {
+      const sel = document.getElementById('exp-scope');
+      if (sel) sel.value = 'CAPTURE_LINES';
+      runCustomExport('EXCEL');
+    }
+
+    function exportCaptureLinesExcel() {
+      const items = getCaptureLineItems();
+      if (!items.length) return showToast('No hay líneas de captura para exportar');
+      const rows = items.map(it => ({
+        RFC: it.rfc, 'Razón Social': it.name, Periodo: `${MONTHS_ES[it.period]} ${currentExerciseYear}`,
+        Obligación: it.obShort, 'Fecha Vencimiento': formatDisplayDate(it.dueDate),
+        'Línea de Captura': it.captureLine, Importe: it.amount, Estatus: it.paid ? 'PAGADA' : 'PENDIENTE'
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Lineas_de_Captura');
+      XLSX.writeFile(wb, `Lineas_Captura_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}.xlsx`);
+    }
+
+    function openNewCompanyModal() {
+      const rfc = prompt('RFC de la nueva empresa:');
+      if (!rfc) return;
+      const name = prompt('Razón Social:') || rfc;
+      companies.push({ rfc: normRfc(rfc), name: name.toUpperCase(), manager: '', incharge: '', type: 'EXTERNA' });
+      saveState();
+      renderAll();
+      showToast('Empresa agregada');
+    }
+
+    function backupJson() {
+      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Respaldo_CTC_${currentExerciseYear}.json`;
       a.click();
     }
-
-    function handleImportBackup(e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
+    function restoreJson(file) {
+      if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = e => {
         try {
-          const parsed = JSON.parse(ev.target.result);
+          const parsed = JSON.parse(e.target.result);
           if (Array.isArray(parsed.companies)) companies = parsed.companies;
           if (parsed.records) records = parsed.records;
+          if (parsed.currentExerciseYear) currentExerciseYear = parsed.currentExerciseYear;
           saveState();
-          populateFilters();
           renderAll();
           showToast('Respaldo restaurado');
-        } catch (err) {
-          showToast('Archivo de respaldo inválido');
-        }
+        } catch (_) { showToast('Archivo inválido'); }
       };
-      reader.readAsText(f);
-      e.target.value = '';
+      reader.readAsText(file);
+    }
+    function shareLink() {
+      const data = btoa(unescape(encodeURIComponent(JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }))));
+      const url = `${location.origin}${location.pathname}#ctc=${data}`;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      showToast('🔗 Link copiado al portapapeles');
+    }
+    function clearAllData() {
+      if (!confirm('¿Deseas reiniciar la tabla a las 93 empresas base?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      loadState();
+      renderAll();
+      showToast('Tabla reiniciada');
     }
 
-    /* BARRA HORIZONTAL FIJA SINCRONIZADA */
+    /* =========================================================================
+       BARRA HORIZONTAL FIJA SINCRONIZADA
+    ========================================================================= */
     function syncFixedScrollbar() {
       const wrap = document.getElementById('board-table-wrapper');
-      const track = document.getElementById('ctc-fixed-hscroll-track');
-      const spacer = document.getElementById('ctc-fixed-hscroll-spacer');
-      if (!wrap || !track || !spacer) return;
+      const bar = document.getElementById('fixed-hscroll-bar');
+      const track = document.getElementById('fixed-hscroll-track');
+      const spacer = document.getElementById('fixed-hscroll-spacer');
+      if (!wrap || !bar || !track || !spacer) return;
+      if (wrap.scrollWidth <= wrap.clientWidth + 4) {
+        bar.classList.add('hidden');
+        return;
+      }
       spacer.style.width = wrap.scrollWidth + 'px';
       track.scrollLeft = wrap.scrollLeft;
+      bar.classList.remove('hidden');
     }
-
-    function scrollTableBy(dx) {
+    function scrollTableBy(px) {
       const wrap = document.getElementById('board-table-wrapper');
-      if (wrap) wrap.scrollBy({ left: dx, behavior: 'smooth' });
+      if (wrap) wrap.scrollBy({ left: px, behavior: 'smooth' });
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', () => {
       loadState();
-      populateFilters();
       renderAll();
-
       const wrap = document.getElementById('board-table-wrapper');
-      const track = document.getElementById('ctc-fixed-hscroll-track');
-      wrap.addEventListener('scroll', () => { track.scrollLeft = wrap.scrollLeft; }, { passive: true });
-      track.addEventListener('scroll', () => { wrap.scrollLeft = track.scrollLeft; }, { passive: true });
+      const track = document.getElementById('fixed-hscroll-track');
+      if (wrap && track) {
+        wrap.addEventListener('scroll', () => { track.scrollLeft = wrap.scrollLeft; }, { passive: true });
+        track.addEventListener('scroll', () => { wrap.scrollLeft = track.scrollLeft; }, { passive: true });
+      }
       window.addEventListener('resize', syncFixedScrollbar);
     });
-  </script>
-
-  <!-- SINCRONIZACIÓN EN LA NUBE (FIRESTORE) PARA EMPRESAS, REGISTROS Y ACUSES -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ctc-obligaciones-app';
-    let db = null;
-    let currentUser = null;
-    let isApplyingRemote = false;
-
-    async function initCloudSync() {
-      if (typeof __firebase_config === 'undefined') return;
-      try {
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        db = getFirestore(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        }
-
-        if (!currentUser) return;
-
-        // Escucha en tiempo real el estado compartido (empresas, registros, años)
-        const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_state', 'main');
-        onSnapshot(stateRef, (snap) => {
-          if (!snap.exists()) return;
-          const data = snap.data();
-          isApplyingRemote = true;
-          try {
-            if (Array.isArray(data.companies) && data.companies.length) companies = data.companies;
-            if (data.records) records = data.records;
-            if (Array.isArray(data.availableYears) && data.availableYears.length) availableYears = data.availableYears;
-            if (typeof populateFilters === 'function') populateFilters();
-            if (typeof renderAll === 'function') renderAll();
-          } finally {
-            isApplyingRemote = false;
-          }
-        }, (err) => console.error('Error escuchando nube:', err));
-
-        // Envolver saveState para subir cambios a la nube
-        const origSaveState = window.saveState;
-        window.saveState = function () {
-          if (typeof origSaveState === 'function') origSaveState();
-          if (isApplyingRemote || !db || !currentUser) return;
-          setDoc(stateRef, {
-            companies,
-            records,
-            availableYears,
-            updatedAt: Date.now()
-          }).catch(e => console.error('Error guardando estado en nube:', e));
-        };
-
-        // Envolver saveAcuseBlob para subir también el PDF/XML a la nube (hasta ~700 KB)
-        const origSaveAcuse = window.saveAcuseBlob;
-        window.saveAcuseBlob = async function (op, file) {
-          if (typeof origSaveAcuse === 'function') await origSaveAcuse(op, file);
-          if (!db || !currentUser || !op || !file) return;
-          if (file.size > 720 * 1024) {
-            if (typeof showToast === 'function') showToast('Acuse guardado local (supera 700 KB para la nube)');
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = async () => {
-            try {
-              const acuseRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
-              await setDoc(acuseRef, {
-                name: file.name,
-                type: file.type || 'application/pdf',
-                dataUrl: reader.result,
-                savedAt: Date.now()
-              });
-            } catch (err) {
-              console.error('Error subiendo acuse a nube:', err);
-            }
-          };
-          reader.readAsDataURL(file);
-        };
-
-        // Envolver getAcuseBlob para descargar desde la nube si no está en el navegador local
-        const origGetAcuse = window.getAcuseBlob;
-        window.getAcuseBlob = async function (op) {
-          if (typeof origGetAcuse === 'function') {
-            const localRec = await origGetAcuse(op);
-            if (localRec && localRec.blob) return localRec;
-          }
-          if (!db || !currentUser || !op) return null;
-          try {
-            const acuseRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
-            const snap = await getDoc(acuseRef);
-            if (!snap.exists()) return null;
-            const d = snap.data();
-            const res = await fetch(d.dataUrl);
-            const blob = await res.blob();
-            return { name: d.name, type: d.type, blob };
-          } catch (err) {
-            console.error('Error leyendo acuse de nube:', err);
-            return null;
-          }
-        };
-      } catch (e) {
-        console.error('Error iniciando nube:', e);
-      }
-    }
-
-    initCloudSync();
   </script>
 </body>
 </html>
