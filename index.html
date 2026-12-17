@@ -78,10 +78,9 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="openNewCompanyModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">+ Nueva Empresa</button>
-          <label class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer transition">
-            Importar Excel
-            <input type="file" id="import-excel-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportExcel(event)" />
-          </label>
+          <button type="button" onclick="triggerExcelImport()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer transition">Importar Excel</button>
+          <button type="button" onclick="openPasteExcelModal()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer transition">📋 Pegar desde Excel</button>
+          <input type="file" id="import-excel-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="sr-only" onchange="handleImportExcel(event)" />
           <button type="button" onclick="exportToExcel()" class="px-3 py-2 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold shadow-sm transition">Exportar Excel</button>
           <button type="button" onclick="downloadBackupJson()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Respaldar</button>
           <button type="button" onclick="shareDataLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">🔗 Compartir Link</button>
@@ -149,6 +148,7 @@
             <option value="ALL">Todas</option>
             <option value="Interna">Internas</option>
             <option value="Externa">Externas</option>
+            <option value="Fisica">Físicas</option>
           </select>
         </div>
         <div>
@@ -182,11 +182,21 @@
           <h2 id="board-title" class="text-sm sm:text-base font-extrabold text-slate-900">Tablero de Cumplimiento — Marzo 2026</h2>
           <span id="board-count" class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">0 registros</span>
         </div>
-        <span class="text-[11px] text-slate-500">Clic en la <b>empresa</b> para ver su checklist de impuestos • Clic en el <b>folio</b> para abrir el acuse</span>
+        <div class="flex flex-wrap items-center gap-1.5" id="matrix-view-tabs">
+          <span class="text-[11px] font-bold text-slate-500 mr-1">Matriz Ene–Dic:</span>
+          <button type="button" onclick="setMatrixView('GENERAL')" data-mview="GENERAL" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition bg-ctc-900 text-white shadow-sm">Tablero General</button>
+          <button type="button" onclick="setMatrixView('sat')" data-mview="sat" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">SAT</button>
+          <button type="button" onclick="setMatrixView('diot')" data-mview="diot" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">DIOT</button>
+          <button type="button" onclick="setMatrixView('cont')" data-mview="cont" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">Conta</button>
+          <button type="button" onclick="setMatrixView('imss')" data-mview="imss" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">IMSS</button>
+          <button type="button" onclick="setMatrixView('isn')" data-mview="isn" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">ISN</button>
+          <button type="button" onclick="setMatrixView('retprof')" data-mview="retprof" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">RESICO</button>
+        </div>
+        <span class="text-[11px] text-slate-500 w-full">Clic en la <b>empresa</b> para ver su checklist de impuestos • Clic en el <b>folio</b> para abrir el acuse</span>
       </div>
       <div id="board-table-wrapper" class="overflow-auto max-h-[70vh] relative">
         <table class="w-full text-left border-collapse min-w-[1180px]">
-          <thead class="sticky-thead text-white text-[11px] font-extrabold uppercase tracking-wider">
+          <thead id="board-thead" class="sticky-thead text-white text-[11px] font-extrabold uppercase tracking-wider">
             <tr>
               <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
               <th class="px-3 py-3 min-w-[140px]">Gerente / Encargado</th>
@@ -264,6 +274,7 @@
             <select id="nc-type" class="w-full rounded-xl border border-slate-300 px-3 py-2">
               <option value="Interna">Interna</option>
               <option value="Externa">Externa</option>
+              <option value="Fisica">Física</option>
             </select>
           </div>
           <div>
@@ -285,20 +296,32 @@
       <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between">
         <div>
           <div class="text-[10px] uppercase tracking-wider text-ctc-200">Visor de Acuse CTC</div>
-          <div id="viewer-title" class="text-sm font-extrabold">Operación</div>
+          <h3 id="viewer-title" class="text-sm font-extrabold">Operación</h3>
         </div>
         <button type="button" onclick="closeAcuseViewer()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
       </div>
-      <div id="viewer-body" class="p-4 flex-1 overflow-auto bg-slate-100 min-h-[340px] flex items-center justify-center"></div>
-      <div class="px-5 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <label class="px-3 py-2 rounded-xl bg-ctc-50 hover:bg-ctc-100 text-ctc-900 text-xs font-bold cursor-pointer">
-          📎 Adjuntar / Reemplazar PDF o XML
-          <input type="file" id="viewer-replace-input" accept=".pdf,.xml,application/pdf,text/xml" class="hidden" onchange="handleReplaceAcuse(event)" />
-        </label>
-        <div class="flex gap-2">
-          <a id="viewer-download-btn" download class="hidden px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Descargar</a>
-          <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cerrar</button>
-        </div>
+      <div id="viewer-body" class="p-4 overflow-y-auto flex-1 bg-slate-50 min-h-[320px] flex items-center justify-center"></div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+        <a id="viewer-download-btn" download class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Descargar Acuse</a>
+        <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-auto">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEGAR DESDE EXCEL -->
+  <div id="paste-excel-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
+      <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">📋 Pegar Empresas u Obligaciones desde Excel</h3>
+        <button type="button" onclick="closePasteExcelModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-600">Abre tu <b>empresas.xlsx</b> o <b>obligaciones.xlsx</b> en Excel, selecciona las filas (con encabezados: <b>RFC, RAZÓN SOCIAL, GERENTE, ENCARGADO, TIPO</b> o <b>RAZÓN SOCIAL, OBLIGACIÓN</b>), presiona <b>Ctrl+C</b> y pégalo aquí con <b>Ctrl+V</b>.</p>
+        <textarea id="paste-excel-textarea" rows="10" placeholder="RFC	RAZÓN SOCIAL	GERENTE	ENCARGADO	TIPO&#10;ALU250620SV0	ALUREA	CARLOS	ANDREA	Interna" class="w-full rounded-xl border border-slate-300 p-3 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-ctc-600"></textarea>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closePasteExcelModal()" class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>
+        <button type="button" onclick="processPastedExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Cargar datos pegados</button>
       </div>
     </div>
   </div>
@@ -320,6 +343,7 @@
       '05': 'Mayo', '06': 'Junio', '07': 'Julio', '08': 'Agosto',
       '09': 'Septiembre', '10': 'Octubre', '11': 'Noviembre', '12': 'Diciembre'
     };
+    const MONTH_KEYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
     const OBLIGATIONS = [
       { key: 'sat', num: '1.', short: '1. SAT (ISR / IVA)', label: '1. SAT (ISR / IVA Provisional)', uploadLabel: '+ Subir acuse SAT', hasPayment: true },
@@ -342,102 +366,284 @@
       { id: 'iva_resico', label: 'IVA RESICO', obKey: 'retprof' }
     ];
 
+    const DEFAULT_COMPANIES = [
+      { rfc: 'AFA2407123L1', name: 'A+ON FACTIBILIDAD SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'SADA880425234', name: 'ABRAHAM SACAL DUMANI', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'AIE090323315', name: 'AGL IMPULSO EMPRESARIAL', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'ALU250620SV0', name: 'ALUREA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'ACI2106154M0', name: 'ANCI CONSEJEROS INDEPENDIENTES SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'ARK250702V4A', name: 'ARKVANGUARD', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
+      { rfc: 'BEAN891015CN4', name: 'ANDRAS BENDEGUZ', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'AVI240304ND8', name: 'ARRENDAMIENTOS VISUA SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'GOBA850118PKA', name: 'ARTURO SAMUEL GMORA BACKAL', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'ACT920624BL9', name: 'ASOCIACION DE CONDOMINOS TRIANON AC', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
+      { rfc: 'AID2402155H2', name: 'AURORA IMA DATA', manager: '', owner: '', type: 'Externa', dueDay: 17 },
+      { rfc: 'LEAU930908UN8', name: "AUGUSTO JEREMIAS L' ESTRANGE", manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'AFA230223CL3', name: 'AXIAL FACTIBILIDAD SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'BED240418M98', name: 'BA EDICIONES SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'BAK220920LL7', name: 'BAKERYLAND SA DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'BBF251103SA4', name: 'BANCO BANCREA SA FIDEICOMISO BT32725', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'BAS250619GH2', name: 'BASTER 177 MX S.A. DE C.V.', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'BCO2404164Z6', name: 'BEAUTY UP COMERCIAL', manager: 'CARLOS', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
+      { rfc: 'BLM1712073C1', name: 'BLUEPLANET LABS MEXICO SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'BAD121107UI8', name: 'BSD ADMINISTRADORA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'BPR120510HB8', name: 'BSM PRIME S.A. DE C.V.', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'ZECA901127PP3', name: 'CAROLINA ZEBALLOS', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'CAJ240307UAA', name: 'CAJATRONIX SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'CAR240517SV8', name: 'CARTONMETRIX SAPI DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'CBI170309841', name: 'CENTRAL DE BIOMEDICINA SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'CHF230413671', name: 'CONSULTORIA HIGH F', manager: 'JAVIER', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
+      { rfc: 'CRU210413824', name: 'CRUANT', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
+      { rfc: 'CFO260428TP6', name: 'CUMBRE FORMATIVA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'DHL240829PB9', name: 'DITRON HOME LIVING SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'GODE850518JK0', name: 'DESIREE MARIA GOSTANIAN', manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'DLO251002I17', name: 'DRIVENET LOGISTICS', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'GORE730505UM2', name: 'EDGAR GONZALEZ REYES', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'DUME5811019C0', name: 'EMILIA DUMANI MUSTRI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'SACE881209JG7', name: 'EMILIO SALLEH CHACALO', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'EBR2604155F0', name: 'ETERNAL BRANDS', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'ZACE860205L89', name: 'ESTHER ZAGA CREDI', manager: 'JAVIER', owner: 'RAQUEL', type: 'Fisica', dueDay: 17 },
+      { rfc: 'FLM230227K60', name: 'FC LLAVE EN MANO SC', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'FPE190220LY8', name: 'FCARDOSO PLANEACION ESTRATEGICA SA DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'FFT151013HN2', name: 'FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'GAT121025DJA', name: 'GES & TLC BIOTECNOLOGIA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'GDB200407I49', name: 'GRUPO DISTRIBUIDOR BRONTO', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'GMK220531U66', name: 'GRUPO MEDICO KONA SC', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
+      { rfc: 'HPP170308JP8', name: 'HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'IAU25110653A', name: 'IFSE ACTIVOS 1', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'INC950102V40', name: 'INCORA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'IVI250220A54', name: 'INSTITUTO DE VITALIDAD INTEGRAL SA DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'MEFJ8810023E4', name: 'JAQUELINE MESCHOULAM FARJI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'GAMJ981112993', name: 'JERONIMO GARCIA-COLIN MURILLO', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
+      { rfc: 'SETJ870219V43', name: 'JOSÉ SEVILLA TREVES', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'KIN230807IC8', name: 'KANDII INVERSIONES S DE RL DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Externa', dueDay: 17 },
+      { rfc: 'KDE231219FD0', name: 'KUBO DIGITAL ENTERPRISES SA DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'KDI160610N50', name: 'KUBO DIGITAL S DE RL DE CV', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'LCE230109QD3', name: 'LANE8 CONSULTORIA EMPRESARIA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'LOE260211NK9', name: 'LAW OFFICES OF EMILIO SALLEH', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'LST220401SF9', name: 'LEX SOLUCIONES PARA TU EMPRESA SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'LTP220530CG4', name: 'LIQUIDEZ PARA TU PATRIMONIO', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'LAR231129377', name: 'LOO ARRENDAMIENTO SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'CASF641001HY5', name: 'MARIA FERNANDA CARDOSO SUAREZ', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'GOMS930908TX8', name: 'MARIA SARA GODINEZ MARTINEZ', manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'TOCM930805U60', name: 'MATIAS MANUEL TORRES CONTRERAS', manager: '', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'LEMA851028RT1', name: "MAURO FEDERICO L' ESTRANGE", manager: 'JAVIER', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'DISM850606HI5', name: 'MICHELLE LEA DICKTER SARFATI', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'GICN780826P13', name: 'NICOLAS GIRALDO CALLE', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'OVC260204PK9', name: 'OZORA VC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'PAG200417AU2', name: 'PANADERIA AJLA GOURMET SADECV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'PEN1405134S7', name: 'PARAGOT ENTERTAINMENT', manager: 'JAVIER', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'SEPA741202HN5', name: 'PASCAL SFEIR', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
+      { rfc: 'PFI210816DX5', name: 'PLATINUM FIX', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
+      { rfc: 'QCO110621C40', name: 'QUE COSAS S.A. DE C.V.', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
+      { rfc: 'ZACR910130AP7', name: 'RAFAEL ZAGA CREDI', manager: 'JAVIER', owner: 'RAQUEL', type: 'Fisica', dueDay: 17 },
+      { rfc: 'ZURO810813UL5', name: 'RODRIGO ANIBAL ZUBELDIA', manager: 'DIEGO', owner: '', type: 'Fisica', dueDay: 17 },
+      { rfc: 'ROM220308MH0', name: 'ROMINET SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'DAAR4101091W2', name: 'RAMON GILBERTO DAVILA ACUÑA', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
+      { rfc: 'MEFS9204148H2', name: 'SAMUEL MESCHOULAM FARJI', manager: 'DIEGO', owner: 'YULI', type: 'Fisica', dueDay: 17 },
+      { rfc: 'SMS170707HA6', name: 'SANTIAGO, MESCHOULAM, SOLORIO', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'SGR250725UV1', name: 'SMARTDOCS GROUP SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'SPN240506RR6', name: 'SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'SOS240306Q81', name: 'SOLUCIONES OPUS SOLUM S DE RL DE CV', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'LOAS790322G15', name: 'SONIA LOPEZ ALVAREZ', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'SBR260512MC1', name: 'SUSY BRANDS SAPI DE CV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'TEM240307M33', name: 'T-ACCES EMPRESARIAL SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'TAL160615GG5', name: 'TALENTRIA SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'TAO2112216H8', name: 'TECNOLOGIA AVANZADA EN ORTOPEDIA', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'TME2503193B4', name: 'TENSEC MEXICO', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'TRC240307AV4', name: 'THOT RG CONSULTING SC', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'THO2311233X9', name: 'TIMSHELL HOSPITALITY SA DE CV', manager: 'JAVIER', owner: 'RAQUEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'TAC041008J6A', name: 'TOMPHSON ASSET CONTROL', manager: 'JAVIER', owner: 'MARTHA', type: 'Externa', dueDay: 17 },
+      { rfc: 'TRE191023IMA', name: 'TREZORART', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 },
+      { rfc: 'BEVA8810108X9', name: 'VADIM BEYGELMAN', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'VIR250130SQA', name: 'VIRALVAULT S A P I DECV', manager: 'DIEGO', owner: 'DANIEL', type: 'Externa', dueDay: 17 },
+      { rfc: 'WAK211019HG9', name: 'WAKEUPPROFESIONAL', manager: 'DIEGO', owner: 'YULI', type: 'Externa', dueDay: 17 },
+      { rfc: 'TAYA830124T16', name: 'YARONG TANG', manager: 'CARLOS', owner: 'ANDREA', type: 'Fisica', dueDay: 17 },
+      { rfc: 'SANY830412MWA', name: 'YOLI SANCHEZ NEYOY', manager: '', owner: '', type: 'Fisica', dueDay: 17 }
+    ];
+
+    // Obligaciones precargadas desde obligaciones.pdf por Razón Social (normalizada)
+    const DEFAULT_OBLIGATIONS_BY_COMPANY = {
+      'A+ON FACTIBILIDAD SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'ISR Ret. Serv. Prof. / RESICO'],
+      'AGLIMPULSOEMPRESARIAL': ['ISR RESICO PM', 'IVA retenciones', 'IVA RESICO'],
+      'AGL IMPULSO EMPRESARIAL': ['ISR RESICO PM', 'IVA retenciones', 'IVA RESICO'],
+      'ALUREA': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
+      'ANCI CONSEJEROS INDEPENDIENTES SC': ['ISR personas morales', 'IVA personas morales'],
+      'ARKVANGUARD': ['SUA', 'ISN', 'ISR personas morales', 'IVA personas morales'],
+      'ARRENDAMIENTOS VISUA SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
+      'ASOCIACION DE CONDOMINOS TRIANON AC': ['SUA', 'ISN', 'ISR retenciones por salarios', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'AXIAL FACTIBILIDAD SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'BA EDICIONES SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'BAKERYLAND SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
+      'BASTER 177 MX S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'BEAUTYUP COMERCIAL': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'BEAUTY UP COMERCIAL': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'BLUEPLANET LABS MEXICO SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'BSD ADMINISTRADORA': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
+      'BSM PRIME S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'CAJATRONIX SC': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
+      'CARTONMETRIX SAPI DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'CENTRAL DE BIOMEDICINA SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
+      'CONSULTORIA HIGH F': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
+      'CRUANT': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'CUMBRE FORMATIVA': ['ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
+      'DITRON HOME LIVING SA DE CV': ['ISR personas morales', 'IVA personas morales'],
+      'DRIVENET LOGISTICS': ['ISR personas morales', 'IVA personas morales'],
+      'EMILIA DUMANI MUSTRI': ['ISR RESICO PF', 'IVA RESICO'],
+      'EMILIO SALLEH CHACALO': ['ISR Arrendamiento PF', 'IVA Personas Físicas'],
+      'FC LLAVE EN MANO SC': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'FCARDOSO PLANEACION ESTRATEGICA SA DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
+      'FUNDACION FOMENTANDO TALENTOS PARA MEXICO AC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'GES & TLC BIOTECNOLOGIA': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'GRUPO DISTRIBUIDOR BRONTO': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales'],
+      'GRUPO MEDICO KONA SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'HUMANIZE PRODUCTIVIDAD Y PERSONAL S DE RL CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
+      'IFSE ACTIVOS 1': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'INSTITUTO DE VITALIDAD INTEGRAL SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'JAQUELINE MESCHOULAM FARJI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
+      'KANDII INVERSIONES S DE RL DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
+      'KUBO DIGITAL ENTERPRISES SA DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'KUBO DIGITAL S DE RL DE CV': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
+      'LANE8 CONSULTORIA EMPRESARIA': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA Servicios Digitales', 'ISR Ret. Plataformas'],
+      'LEX SOLUCIONES PARA TU EMPRESA SA DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales'],
+      'LIQUIDEZ PARA TU PATRIMONIO': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'LOO ARRENDAMIENTO SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'MICHELLE LEA DICKTER SARFATI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
+      'OZORA VC': ['ISR retenciones por salarios', 'IVA personas morales'],
+      'PANADERIA AJLA GOURMET SADECV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO', 'Ret. Arrendamiento / Terceros'],
+      'PARAGOT ENTERTAINMENT': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones'],
+      'PLATINUM FIX': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'QUE COSAS S.A. DE C.V.': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'ROMINET SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones'],
+      'SAMUEL MESCHOULAM FARJI': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
+      'SANTIAGO, MESCHOULAM, SOLORIO': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'SMARTDOCSGROUP': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'SMARTDOCS GROUP SC': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'SOLUCIONES EN PROCESOS NO ESENCIALES SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'SOLUCIONES OPUS SOLUM S DE RL DE CV': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'SONIA LOPEZ ALVAREZ': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
+      'SUSY BRANDS SAPI DE CV': ['IVA personas morales'],
+      'T-ACCES EMPRESARIAL SC': ['ISR personas morales', 'IVA personas morales', 'IVA retenciones'],
+      'TALENTRIA SC': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'Ret. Arrendamiento / Terceros'],
+      'TECNOLOGIA AVANZADA EN ORTOPEDIA': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'TENSEC MEXICO': ['ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales'],
+      'THOT RG CONSULTING SC': ['ISR personas morales', 'IVA personas morales'],
+      'TIMSHELL HOSPITALITY SA DE CV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'TREZORART': ['ISR personas morales', 'ISR retenciones por asimilados', 'IVA personas morales'],
+      'VADIM BEYGELMAN': ['ISR Act. Empresarial y Prof.', 'IVA Personas Físicas'],
+      'VIRALVAULT S A P I DECV': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'ISR retenciones por asimilados', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO'],
+      'WAKEUPPROFESIONAL': ['SUA', 'ISN', 'ISR personas morales', 'ISR retenciones por salarios', 'IVA personas morales', 'IVA retenciones', 'ISR Ret. Serv. Prof. / RESICO']
+    };
+
+    function getAssignedObligationsForCompany(cmp) {
+      if (!cmp) return [];
+      const key = String(cmp.name || '').trim().toUpperCase();
+      if (DEFAULT_OBLIGATIONS_BY_COMPANY[key]) return DEFAULT_OBLIGATIONS_BY_COMPANY[key];
+      const noSpace = key.replace(/\s+/g, '');
+      for (const [k, v] of Object.entries(DEFAULT_OBLIGATIONS_BY_COMPANY)) {
+        if (k.replace(/\s+/g, '') === noSpace) return v;
+      }
+      return [];
+    }
+
     let companies = [];
     let records = {};
     let currentExerciseYear = '2026';
     let activePeriod = '03';
     let activeObligationFilter = '';
+    let activeMatrixView = 'GENERAL';
     let activeDetailRfc = '';
     let activeDetailPeriod = '';
     let currentViewerOp = '';
-
-    function formatMoney(n) {
-      const num = Number(n) || 0;
-      return '$' + num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
 
     function normRfc(r) {
       return String(r || '').toUpperCase().replace(/[^A-Z0-9Ñ&]/g, '').replace(/O/g, '0');
     }
 
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatMoney(n) {
+      const val = Number(n) || 0;
+      return val.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+    }
+
     function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
     function createEmptyObligation() {
       return {
-        folio: '', filedAt: '', declarationType: 'NORMAL',
-        amount: 0, captureLine: '', validUntil: '', paidDate: '',
-        paid: false, notObligated: false, concepts: [], history: []
+        folio: '', filedAt: '', declarationType: 'NORMAL', amount: 0,
+        captureLine: '', dueDate: '', paid: false, paidDate: '',
+        notObligated: false, concepts: [], history: []
       };
     }
 
     function ensureRecord(rfc, period) {
-      const key = `${currentExerciseYear}-${period}-${rfc}`;
-      if (!records[key]) {
-        records[key] = { _manualConcepts: {} };
-        OBLIGATIONS.forEach(ob => { records[key][ob.key] = createEmptyObligation(); });
-      }
-      return records[key];
+      const k = `${currentExerciseYear}_${period}_${rfc}`;
+      if (!records[k]) records[k] = {};
+      OBLIGATIONS.forEach(ob => {
+        if (!records[k][ob.key]) records[k][ob.key] = createEmptyObligation();
+      });
+      return records[k];
     }
 
     function isObligationCompleted(it) {
       if (!it) return false;
       if (it.notObligated) return true;
-      if (it.folio || (it.concepts && it.concepts.length > 0)) return true;
-      return false;
+      return Boolean(it.folio || it.filedAt || it.paid || (Array.isArray(it.concepts) && it.concepts.length > 0));
     }
 
     function isObligationUnpaid(it, ob) {
-      if (!it || it.notObligated) return false;
-      if (!ob.hasPayment) return false;
-      return (Number(it.amount) > 0) && !it.paid;
+      if (!it || it.notObligated || it.paid) return false;
+      if (ob && ob.hasPayment === false) return false;
+      return Number(it.amount) > 0;
     }
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ companies, records, currentExerciseYear, activePeriod }));
-      } catch (e) {}
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          companies, records, currentExerciseYear, activePeriod
+        }));
+      } catch (e) {
+        console.error('Error guardando estado:', e);
+      }
     }
 
     function loadState() {
       try {
-        if (location.hash && location.hash.startsWith('#ctcdata=')) {
-          const encoded = decodeURIComponent(location.hash.slice(9));
-          const parsed = JSON.parse(decodeURIComponent(escape(atob(encoded))));
-          if (parsed && Array.isArray(parsed.companies)) {
-            companies = parsed.companies;
-            records = parsed.records || {};
-            currentExerciseYear = parsed.currentExerciseYear || '2026';
-            activePeriod = parsed.activePeriod || '03';
-            saveState();
-            showToast('Datos cargados desde el link compartido');
-            return;
-          }
+        const hash = location.hash || '';
+        if (hash.includes('ctcdata=')) {
+          const rawB64 = decodeURIComponent(hash.split('ctcdata=')[1].split('&')[0]);
+          const parsedHash = JSON.parse(decodeURIComponent(escape(atob(rawB64))));
+          if (Array.isArray(parsedHash.companies)) companies = parsedHash.companies;
+          if (parsedHash.records) records = parsedHash.records;
+          if (parsedHash.currentExerciseYear) currentExerciseYear = parsedHash.currentExerciseYear;
+          if (parsedHash.activePeriod) activePeriod = parsedHash.activePeriod;
+          saveState();
+          return;
         }
-      } catch (e) {}
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          companies = parsed.companies || [];
-          records = parsed.records || {};
-          currentExerciseYear = parsed.currentExerciseYear || '2026';
-          activePeriod = parsed.activePeriod || '03';
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.companies)) companies = parsed.companies;
+          if (parsed.records) records = parsed.records;
+          if (parsed.currentExerciseYear) currentExerciseYear = parsed.currentExerciseYear;
+          if (parsed.activePeriod) activePeriod = parsed.activePeriod;
         }
-      } catch (e) {}
-      if (companies.length === 0) {
-        companies = [
-          { rfc: 'ALU250620SV0', name: 'ALUREA', manager: 'CARLOS', owner: 'ANDREA', type: 'Interna', dueDay: 17 }
-        ];
+      } catch (e) {
+        console.error('Error cargando estado:', e);
+      }
+      if (companies.length === 0 || (companies.length === 1 && companies[0].rfc === 'ALU250620SV0')) {
+        companies = DEFAULT_COMPANIES.map(c => ({ ...c }));
+        saveState();
       }
     }
 
@@ -627,7 +833,7 @@
     /* RENDERIZADO DE FILTROS Y TARJETAS */
     function populateFilters() {
       const pSel = document.getElementById('filter-period');
-      pSel.innerHTML = Object.entries(MONTHS_ES).map(([k, v]) => `<option value="${k}" ${k === activePeriod ? 'selected' : ''}>${v} ${currentExerciseYear}</option>`).join('');
+      pSel.innerHTML = MONTH_KEYS.map(k => `<option value="${k}" ${k === activePeriod ? 'selected' : ''}>${MONTHS_ES[k]} ${currentExerciseYear}</option>`).join('');
 
       const cSel = document.getElementById('filter-company');
       const curC = cSel.value || 'ALL';
@@ -661,75 +867,152 @@
       renderAll();
     }
 
+    function clearObligationCardFilter() {
+      activeObligationFilter = '';
+      renderAll();
+    }
+
+    function selectObligationCard(obKey) {
+      activeObligationFilter = activeObligationFilter === obKey ? '' : obKey;
+      renderAll();
+    }
+
     function getFilteredCompanies() {
       const cVal = document.getElementById('filter-company').value || 'ALL';
       const tVal = document.getElementById('filter-type').value || 'ALL';
       const mVal = document.getElementById('filter-manager').value || 'ALL';
       const oVal = document.getElementById('filter-owner').value || 'ALL';
       const sVal = document.getElementById('filter-status').value || 'ALL';
-      const q = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+      const qVal = (document.getElementById('filter-search').value || '').trim().toLowerCase();
 
       return companies.filter(c => {
         if (cVal !== 'ALL' && c.rfc !== cVal) return false;
-        if (tVal !== 'ALL' && c.type !== tVal) return false;
-        if (mVal !== 'ALL' && c.manager !== mVal) return false;
-        if (oVal !== 'ALL' && c.owner !== oVal) return false;
-        if (q && !`${c.rfc} ${c.name}`.toLowerCase().includes(q)) return false;
+        if (tVal !== 'ALL' && (c.type || 'Interna') !== tVal) return false;
+        if (mVal !== 'ALL' && (c.manager || '') !== mVal) return false;
+        if (oVal !== 'ALL' && (c.owner || '') !== oVal) return false;
+        if (qVal && !(`${c.rfc} ${c.name} ${c.manager || ''} ${c.owner || ''}`.toLowerCase().includes(qVal))) return false;
 
-        const rec = ensureRecord(c.rfc, activePeriod);
-        if (sVal === 'PENDING') return OBLIGATIONS.some(ob => !isObligationCompleted(rec[ob.key]));
-        if (sVal === 'UNPAID') return OBLIGATIONS.some(ob => isObligationUnpaid(rec[ob.key], ob));
-        if (sVal === 'DONE') return OBLIGATIONS.every(ob => isObligationCompleted(rec[ob.key]));
+        if (sVal !== 'ALL') {
+          const rec = ensureRecord(c.rfc, activePeriod);
+          const obs = activeObligationFilter ? OBLIGATIONS.filter(o => o.key === activeObligationFilter) : OBLIGATIONS;
+          const hasUnpaid = obs.some(ob => isObligationUnpaid(rec[ob.key], ob));
+          const allDone = obs.every(ob => isObligationCompleted(rec[ob.key]));
+          if (sVal === 'UNPAID' && !hasUnpaid) return false;
+          if (sVal === 'DONE' && !allDone) return false;
+          if (sVal === 'PENDING' && allDone && !hasUnpaid) return false;
+        }
         return true;
       });
     }
 
-    function selectObligationCard(obKey) {
-      activeObligationFilter = obKey;
-      renderObligationCards(getFilteredCompanies());
-    }
-
-    function clearObligationCardFilter() {
-      activeObligationFilter = '';
-      renderObligationCards(getFilteredCompanies());
-    }
-
     function renderObligationCards(list) {
       const grid = document.getElementById('obligation-cards-grid');
+      if (!grid) return;
       grid.innerHTML = OBLIGATIONS.map(ob => {
         let missing = 0;
         list.forEach(c => {
           const rec = ensureRecord(c.rfc, activePeriod);
           if (!isObligationCompleted(rec[ob.key])) missing++;
         });
-        const isActive = activeObligationFilter === ob.key;
-        const cardCls = isActive
+        const isSelected = activeObligationFilter === ob.key;
+        const isDone = list.length > 0 && missing === 0;
+        const cardCls = isSelected
           ? 'bg-ctc-50 border-ctc-700 ring-2 ring-ctc-200'
-          : (missing === 0 ? 'bg-emerald-50 border-emerald-200 hover:border-emerald-400' : 'bg-amber-50/40 border-amber-200 hover:border-ctc-600');
-        const badgeCls = missing === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
-        const badgeTxt = missing === 0 ? '✓ Listo' : 'Pend.';
+          : (isDone ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100/70' : 'bg-amber-50/60 border-amber-200 hover:bg-amber-50');
+        const badgeCls = isDone
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'bg-amber-100 text-amber-800';
+        const badgeTxt = isDone ? '✓ Listo' : 'Pend.';
+        const countCls = isDone ? 'text-emerald-800' : 'text-amber-800';
 
         return `
-          <label onclick="selectObligationCard('${ob.key}')" class="rounded-2xl border p-3.5 flex flex-col justify-between gap-2 cursor-pointer transition select-none ${cardCls}">
-            <div class="flex items-center justify-between gap-2">
+          <label onclick="selectObligationCard('${ob.key}')" class="block rounded-2xl border p-3.5 cursor-pointer transition select-none ${cardCls}">
+            <div class="flex items-center justify-between gap-2 mb-2">
               <span class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.short)}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold ${missing === 0 ? 'text-emerald-700' : 'text-amber-800'}">${missing} faltantes</span>
-              <span class="text-[11px] font-bold text-ctc-800">${escapeHtml(ob.uploadLabel)}</span>
+              <span class="text-xs font-extrabold ${countCls}">${missing} faltantes</span>
+              <span class="text-[11px] font-bold text-ctc-800 underline decoration-dotted">${escapeHtml(ob.uploadLabel)}</span>
             </div>
-            <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="handleCardAcuseUpload(event,'${ob.key}')" />
-          </label>
-        `;
+            <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="sr-only" onchange="handleCardAcuseUpload(event, '${ob.key}')" />
+          </label>`;
       }).join('');
     }
 
+    function setMatrixView(view) {
+      activeMatrixView = view || 'GENERAL';
+      document.querySelectorAll('#matrix-view-tabs button[data-mview]').forEach(btn => {
+        const isActive = btn.getAttribute('data-mview') === activeMatrixView;
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-full text-xs font-extrabold transition bg-ctc-900 text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      renderBoard(getFilteredCompanies());
+    }
+
     function renderBoard(list) {
-      document.getElementById('board-title').textContent = `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`;
+      const thead = document.getElementById('board-thead');
+      const tbody = document.getElementById('board-tbody');
       document.getElementById('board-count').textContent = `${list.length} registros`;
 
-      const tbody = document.getElementById('board-tbody');
+      if (activeMatrixView !== 'GENERAL') {
+        const ob = OBLIGATIONS.find(o => o.key === activeMatrixView) || OBLIGATIONS[0];
+        document.getElementById('board-title').textContent = `Matriz Ene–Dic ${currentExerciseYear} — ${ob.short}`;
+        thead.innerHTML = `
+          <tr>
+            <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
+            ${MONTH_KEYS.map(m => `<th class="px-2 py-3 min-w-[115px] text-center">${MONTHS_ES[m].slice(0, 3)}</th>`).join('')}
+          </tr>`;
+
+        tbody.innerHTML = list.map(c => {
+          const monthCells = MONTH_KEYS.map(m => {
+            const rec = ensureRecord(c.rfc, m);
+            const it = rec[ob.key] || createEmptyObligation();
+            const unpaid = isObligationUnpaid(it, ob);
+            const done = isObligationCompleted(it);
+            if (it.notObligated) {
+              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-2 text-[10px] font-bold text-slate-500">N/A</button></td>`;
+            }
+            if (unpaid) {
+              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-rose-200 bg-rose-50 px-1.5 py-2 flex flex-col items-center gap-0.5"><span class="text-[10px] font-extrabold text-rose-800">$ Falta Pago</span><span class="text-[9px] font-bold text-rose-700">${formatMoney(it.amount)}</span></button></td>`;
+            }
+            if (done) {
+              return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-2 flex flex-col items-center gap-0.5"><span class="text-[10px] font-extrabold text-emerald-800">${it.paid ? '✔ Pagado' : '✔ Listo'}</span><span class="text-[9px] font-bold ${it.declarationType === 'COMPLEMENTARIA' ? 'text-amber-700' : 'text-blue-700'}">${it.declarationType === 'COMPLEMENTARIA' ? 'COMP.' : 'NORMAL'}</span></button></td>`;
+            }
+            return `<td class="px-1.5 py-2 text-center"><button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="w-full rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 px-1.5 py-2 text-[10px] font-bold text-amber-800">⏳ Pend.</button></td>`;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="sticky-col-left px-3 py-2.5 align-top">
+                <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-left group">
+                  <div class="text-xs font-extrabold text-slate-900 group-hover:text-ctc-800 group-hover:underline">${escapeHtml(c.rfc)}</div>
+                  <div class="text-xs font-semibold text-slate-700 group-hover:text-ctc-800">${escapeHtml(c.name)}</div>
+                </button>
+              </td>
+              ${monthCells}
+            </tr>`;
+        }).join('');
+
+        syncFixedScrollbar();
+        return;
+      }
+
+      document.getElementById('board-title').textContent = `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`;
+      thead.innerHTML = `
+        <tr>
+          <th class="sticky-col-left px-3 py-3 min-w-[200px]">RFC / Contribuyente</th>
+          <th class="px-3 py-3 min-w-[140px]">Gerente / Encargado</th>
+          <th class="px-3 py-3 min-w-[120px]">Vencimiento SAT</th>
+          <th class="px-3 py-3 min-w-[180px] text-center">1. SAT (ISR / IVA)</th>
+          <th class="px-3 py-3 min-w-[155px] text-center">2. DIOT</th>
+          <th class="px-3 py-3 min-w-[155px] text-center">3. Cont. Electrónica</th>
+          <th class="px-3 py-3 min-w-[155px] text-center">4. IMSS (SUA)</th>
+          <th class="px-3 py-3 min-w-[155px] text-center">5. ISN (Nómina)</th>
+          <th class="px-3 py-3 min-w-[175px] text-center">6. Ret. / RESICO</th>
+        </tr>`;
+
       tbody.innerHTML = list.map(c => {
         const rec = ensureRecord(c.rfc, activePeriod);
         const mNext = activePeriod === '12' ? '01' : String(Number(activePeriod) + 1).padStart(2, '0');
@@ -830,20 +1113,30 @@
         if (it && Array.isArray(it.concepts)) it.concepts.forEach(lbl => allDetectedConcepts.add(lbl.toLowerCase()));
       });
       const manualMap = rec._manualConcepts || {};
+      const assignedForCmp = getAssignedObligationsForCompany(cmp);
+      const assignedSet = new Set(assignedForCmp.map(x => x.toLowerCase()));
+      const checklistItems = assignedForCmp.length > 0
+        ? assignedForCmp.map(lbl => {
+            const low = lbl.toLowerCase();
+            const id = low.replace(/[^a-z0-9]+/g, '_');
+            const obKey = /sua|imss/.test(low) ? 'imss' : (/isn/.test(low) ? 'isn' : (/arrendamiento|resico|serv\. prof|terceros/.test(low) ? 'retprof' : 'sat'));
+            return { id, label: lbl, obKey };
+          })
+        : CONCEPT_CHECKLIST;
 
       const conceptsStrip = `
         <div class="rounded-2xl border border-ctc-200 bg-ctc-50/40 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-extrabold uppercase tracking-wider text-ctc-900">
-              Obligaciones / Impuestos del mes — ${MONTHS_ES[period]} ${currentExerciseYear}
+              Obligaciones asignadas (${checklistItems.length}) — ${MONTHS_ES[period]} ${currentExerciseYear}
             </div>
             <span class="text-[10px] font-semibold text-slate-500">Clic en cada cuadrito para marcar Listo / N/A si no aplica</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            ${CONCEPT_CHECKLIST.map(cc => {
-              const detectedInPdf = allDetectedConcepts.has(cc.label.toLowerCase()) ||
-                (cc.id === 'sua' && isObligationCompleted(rec.imss) && !rec.imss?.notObligated) ||
-                (cc.id === 'isn' && isObligationCompleted(rec.isn) && !rec.isn?.notObligated);
+            ${checklistItems.map(cc => {
+              const detectedInPdf = Array.from(allDetectedConcepts).some(dc => dc.includes(cc.label.toLowerCase().slice(0, 10)) || cc.label.toLowerCase().includes(dc.slice(0, 10))) ||
+                (cc.label.toLowerCase().includes('sua') && isObligationCompleted(rec.imss) && !rec.imss?.notObligated) ||
+                (cc.label.toLowerCase().includes('isn') && isObligationCompleted(rec.isn) && !rec.isn?.notObligated);
               const manualState = manualMap[cc.id];
               let cls = 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100';
               let statusTxt = '⏳ Falta';
@@ -1017,91 +1310,151 @@
       const body = document.getElementById('viewer-body');
       const dl = document.getElementById('viewer-download-btn');
       dl.classList.add('hidden');
+      body.innerHTML = `<div class="text-xs text-slate-500">Buscando acuse vinculado...</div>`;
       document.getElementById('acuse-viewer-modal').classList.remove('hidden');
       document.getElementById('acuse-viewer-modal').classList.add('flex');
 
-      const rec = await getAcuseBlob(op);
-      if (!rec || !rec.blob) {
-        body.innerHTML = `<div class="text-center text-xs text-slate-600 p-6">No hay archivo guardado para <b>${escapeHtml(op)}</b> en este navegador.<br/>Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para vincularlo.</div>`;
+      const record = await getAcuseBlob(op);
+      if (!record || !record.blob) {
+        body.innerHTML = `<div class="text-center max-w-sm p-4 text-xs text-slate-600"><div class="text-3xl mb-2">📄</div><div class="font-extrabold text-slate-900 mb-1">Operación ${escapeHtml(op)}</div>Este folio aún no tiene su PDF/XML guardado en este navegador.</div>`;
         return;
       }
-      const url = URL.createObjectURL(rec.blob);
+
+      const url = URL.createObjectURL(record.blob);
       dl.href = url;
-      dl.download = rec.name || `Acuse_${op}.pdf`;
+      dl.download = record.name || `Acuse_${op}.pdf`;
       dl.classList.remove('hidden');
-      if (/\.pdf$/i.test(rec.name || '') || (rec.type || '').includes('pdf')) {
-        body.innerHTML = `<iframe src="${url}" class="w-full h-[60vh] rounded-xl border border-slate-300 bg-white"></iframe>`;
+
+      if ((record.type || '').includes('pdf') || /\.pdf$/i.test(record.name || '')) {
+        body.innerHTML = `<iframe src="${url}" class="w-full h-[60vh] border border-slate-300 rounded-xl bg-white"></iframe>`;
       } else {
-        const xml = await rec.blob.text();
-        body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(xml)}</pre>`;
+        const xmlText = await record.blob.text();
+        body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(xmlText)}</pre>`;
       }
     }
+
     function closeAcuseViewer() {
       document.getElementById('acuse-viewer-modal').classList.add('hidden');
       document.getElementById('acuse-viewer-modal').classList.remove('flex');
     }
-    async function handleReplaceAcuse(e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f || !currentViewerOp) return;
-      await saveAcuseBlob(currentViewerOp, f);
-      e.target.value = '';
-      openAcuseViewer(currentViewerOp);
+
+    function triggerExcelImport() {
+      const inp = document.getElementById('import-excel-input');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
     }
 
-    /* EXCEL / RESPALDO */
-    function exportToExcel() {
-      if (!window.XLSX) return showToast('Librería Excel no disponible');
-      const rows = [];
-      companies.forEach(c => {
-        const rec = ensureRecord(c.rfc, activePeriod);
-        OBLIGATIONS.forEach(ob => {
-          const it = rec[ob.key] || createEmptyObligation();
-          rows.push({
-            RFC: c.rfc,
-            'RAZÓN SOCIAL': c.name,
-            PERIODO: `${MONTHS_ES[activePeriod]} ${currentExerciseYear}`,
-            OBLIGACIÓN: ob.short,
-            TIPO: it.declarationType || 'NORMAL',
-            CONCEPTOS: (it.concepts || []).join(', '),
-            FOLIO: it.folio || '',
-            IMPORTE: Number(it.amount) || 0,
-            'LÍNEA DE CAPTURA': it.captureLine || '',
-            ESTATUS: it.notObligated ? 'NO OBLIGADO' : (isObligationUnpaid(it, ob) ? 'FALTA PAGO' : (isObligationCompleted(it) ? (it.paid ? 'PAGADA' : 'PRESENTADA') : 'PENDIENTE'))
-          });
-        });
+    function openPasteExcelModal() {
+      document.getElementById('paste-excel-modal').classList.remove('hidden');
+      document.getElementById('paste-excel-modal').classList.add('flex');
+    }
+
+    function closePasteExcelModal() {
+      document.getElementById('paste-excel-modal').classList.add('hidden');
+      document.getElementById('paste-excel-modal').classList.remove('flex');
+    }
+
+    function importParsedRows(data) {
+      let addedCompanies = 0;
+      let updatedObs = 0;
+
+      data.forEach(row => {
+        const getCol = (...keys) => {
+          for (const k of Object.keys(row)) {
+            const normK = k.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (keys.includes(normK)) return String(row[k] ?? '').trim();
+          }
+          return '';
+        };
+
+        const rfcRaw = getCol('RFC').toUpperCase();
+        const nameRaw = getCol('RAZON SOCIAL', 'EMPRESA', 'NOMBRE', 'CONTRIBUYENTE') || rfcRaw;
+        const obligRaw = getCol('OBLIGACION', 'CONCEPTO', 'IMPUESTO');
+        const managerRaw = getCol('GERENTE').toUpperCase();
+        const ownerRaw = getCol('ENCARGADO').toUpperCase();
+        const typeRaw = getCol('TIPO') || 'Interna';
+        const dueDayRaw = Number(getCol('VENCIMIENTO', 'DIA')) || 17;
+
+        if (!rfcRaw && !nameRaw) return;
+
+        let cmp = rfcRaw ? companies.find(c => normRfc(c.rfc) === normRfc(rfcRaw)) : null;
+        if (!cmp && nameRaw) {
+          cmp = companies.find(c => c.name.trim().toUpperCase() === nameRaw.toUpperCase());
+        }
+        if (!cmp && rfcRaw) {
+          cmp = {
+            rfc: rfcRaw,
+            name: nameRaw || rfcRaw,
+            manager: managerRaw,
+            owner: ownerRaw,
+            type: typeRaw,
+            dueDay: dueDayRaw
+          };
+          companies.push(cmp);
+          addedCompanies++;
+        } else if (cmp) {
+          if (managerRaw && !cmp.manager) cmp.manager = managerRaw;
+          if (ownerRaw && !cmp.owner) cmp.owner = ownerRaw;
+        }
+
+        if (cmp && obligRaw && obligRaw.toUpperCase() !== 'N/A') {
+          const rec = ensureRecord(cmp.rfc, activePeriod);
+          const obUpper = obligRaw.toUpperCase();
+          const targetOb = /SUA|IMSS/.test(obUpper) ? 'imss'
+            : (/ISN/.test(obUpper) ? 'isn'
+            : (/DIOT/.test(obUpper) ? 'diot'
+            : (/CONT/.test(obUpper) ? 'cont'
+            : (/ARRENDAMIENTO|TERCEROS|RESICO|SERVICIOS PROFESIONALES/.test(obUpper) ? 'retprof' : 'sat'))));
+          rec[targetOb] = rec[targetOb] || createEmptyObligation();
+          rec[targetOb].concepts = Array.from(new Set([...(rec[targetOb].concepts || []), obligRaw]));
+          updatedObs++;
+        }
       });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Obligaciones');
-      XLSX.writeFile(wb, `Control_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}.xlsx`);
+
+      saveState();
+      populateFilters();
+      renderAll();
+      showToast(`${addedCompanies} empresa(s) nueva(s) y ${updatedObs} obligación(es) importada(s)`);
+    }
+
+    function processPastedExcel() {
+      const raw = (document.getElementById('paste-excel-textarea').value || '').trim();
+      if (!raw) return showToast('Pega primero los datos de tu Excel');
+      const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return showToast('Incluye la fila de encabezados y al menos una fila de datos');
+      const sep = lines[0].includes('\t') ? '\t' : ',';
+      const headers = lines[0].split(sep).map(h => h.trim());
+      const rows = lines.slice(1).map(line => {
+        const cols = line.split(sep);
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = (cols[i] || '').trim(); });
+        return obj;
+      });
+      importParsedRows(rows);
+      document.getElementById('paste-excel-textarea').value = '';
+      closePasteExcelModal();
     }
 
     function handleImportExcel(e) {
       const f = e.target.files && e.target.files[0];
-      if (!f || !window.XLSX) return;
+      if (!f) return;
+      if (!window.XLSX) {
+        showToast('Librería Excel no disponible — usa "Pegar desde Excel"');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (ev) => {
-        const wb = XLSX.read(ev.target.result, { type: 'array' });
-        const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-        let added = 0;
-        data.forEach(row => {
-          const rfc = String(row.RFC || row.rfc || '').trim().toUpperCase();
-          const name = String(row['RAZÓN SOCIAL'] || row['RAZON SOCIAL'] || row.EMPRESA || row.Nombre || rfc).trim();
-          if (rfc && !companies.some(c => normRfc(c.rfc) === normRfc(rfc))) {
-            companies.push({
-              rfc, name,
-              manager: String(row.GERENTE || '').trim().toUpperCase(),
-              owner: String(row.ENCARGADO || '').trim().toUpperCase(),
-              type: String(row.TIPO || 'Interna'),
-              dueDay: 17
-            });
-            added++;
-          }
-        });
-        saveState();
-        populateFilters();
-        renderAll();
-        showToast(`${added} empresa(s) importada(s)`);
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const sheetName = wb.SheetNames[0];
+          const data = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+          importParsedRows(data);
+        } catch (err) {
+          console.error(err);
+          showToast('Error al leer Excel — prueba con "📋 Pegar desde Excel"');
+        }
       };
       reader.readAsArrayBuffer(f);
       e.target.value = '';
