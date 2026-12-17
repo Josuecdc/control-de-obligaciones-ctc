@@ -1594,13 +1594,23 @@
           let dueDate = '';
 
           if (obKey === 'imss') {
-            const suaFolio = upper.match(/FOLIO\s+SUA[\s:]*([0-9]{4,14})/) || upper.match(/CLAVE\s+DE\s+RECEPCI[ÓO]N[^0-9]*([0-9]{6,14})/) || upper.match(/FOLIO[\s:]*([0-9]{6,14})/);
+            const suaFolio =
+              upper.match(/FOLIO\s+SUA[\s\S]{0,60}?([0-9]{4,14})/) ||
+              upper.match(/CLAVE\s+DE\s+RECEPCI[ÓO]N[^0-9]*([0-9]{6,14})/) ||
+              upper.match(/FOLIO[\s:\-#]*([0-9]{5,14})/);
             op = suaFolio ? suaFolio[1] : '';
-            const totalMatch = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+TOTAL|SUMA\s+TOTAL)[\s\S]{0,160}\$?\s*([\d,]+\.\d{2})/g);
+            const totalMatch = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+TOTAL|SUMA\s+TOTAL|MONTO\s+A\s+PAGAR)[\s\S]{0,180}?\$?\s*([\d,]+\.\d{2})/g);
             if (totalMatch && totalMatch.length) {
               const last = totalMatch[totalMatch.length - 1];
               const nums = last.match(/[\d,]+\.\d{2}/g);
               if (nums && nums.length) amount = parseFloat(nums[nums.length - 1].replace(/,/g, ''));
+            }
+            if (!(amount > 0)) {
+              const allAmts = upper.match(/\$\s*([\d,]+\.\d{2})/g);
+              if (allAmts && allAmts.length) {
+                const maxAmt = Math.max(...allAmts.map(a => parseFloat(a.replace(/[$\s,]/g, '')) || 0));
+                if (maxAmt > 0) amount = maxAmt;
+              }
             }
             const sipareLc = upper.match(/([A-Z0-9]{8}-[A-Z0-9]{4}-[A-Z0-9]-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{7}-[A-Z0-9]{7}-[A-Z0-9]{7}-[A-Z0-9]{7}-[A-Z0-9]{4})/);
             captureLine = sipareLc ? sipareLc[1] : '';
@@ -1778,8 +1788,15 @@
       } else {
         currentViewerMode = 'ORIG';
       }
-      if (op && !String(op).startsWith('PAY_')) currentViewerOp = op;
-      if (metaKey && !String(metaKey).startsWith('PAY_')) currentViewerMetaKey = metaKey;
+      // Reinicia siempre el contexto para no mezclar el acuse anterior (ej. ISN al abrir IMSS)
+      const isSwitchingRecord = metaKey && !String(metaKey).startsWith('PAY_');
+      if (isSwitchingRecord) {
+        currentViewerMetaKey = metaKey;
+        currentViewerOp = (op && !String(op).startsWith('PAY_')) ? op : '';
+      } else {
+        if (op && !String(op).startsWith('PAY_')) currentViewerOp = op;
+        if (metaKey && !String(metaKey).startsWith('PAY_')) currentViewerMetaKey = metaKey;
+      }
 
       const modal = document.getElementById('acuse-viewer-modal');
       const title = document.getElementById('acuse-viewer-title');
