@@ -809,10 +809,21 @@
           }
           if (!matchedComp) continue;
 
-          // Periodo
+          // Detectar Ejercicio (Año) del PDF o nombre de archivo para permitir meses/años anteriores
+          let fileYear = currentExerciseYear;
+          const yrMatch = upper.match(/EJERCICIO[:\s]*(\d{4})/) || file.name.match(/\b(202[0-9])\b/);
+          if (yrMatch) {
+            fileYear = yrMatch[1];
+            if (!availableYears.includes(fileYear)) {
+              availableYears.push(fileYear);
+              availableYears.sort();
+            }
+          }
+
+          // Detectar Periodo (Mes) del PDF o del nombre del archivo
           let period = activePeriod;
           for (const [k, name] of Object.entries(MONTHS_ES)) {
-            if (new RegExp('PER[IÍ]ODO[^\\n]*' + name.toUpperCase(), 'i').test(upper)) {
+            if (new RegExp('PER[IÍ]ODO[^\\n]*' + name.toUpperCase(), 'i').test(upper) || new RegExp('\\b' + name.toUpperCase() + '\\b', 'i').test(file.name.toUpperCase())) {
               period = k;
               break;
             }
@@ -849,7 +860,11 @@
 
           const concepts = detectConcepts(txt);
 
-          const rec = ensureRecord(matchedComp.rfc, period);
+          const recKey = `${fileYear}_${period}_${normRfc(matchedComp.rfc)}`;
+          if (!records[recKey]) records[recKey] = {};
+          OBLIGATIONS.forEach(ob => { if (!records[recKey][ob.key]) records[recKey][ob.key] = createEmptyObligation(); });
+          const rec = records[recKey];
+
           const cur = rec[obKey] || createEmptyObligation();
           if (cur.folio && cur.folio !== folio) {
             cur.history = cur.history || [];
@@ -874,7 +889,7 @@
       saveState();
       populateFilters();
       renderAll();
-      showToast(`${count} acuse(s) procesado(s) correctamente`);
+      showToast(`${count} acuse(s) procesado(s) y sincronizados`);
     }
 
     function handleGeneralAcuseUpload(e) {
@@ -1718,6 +1733,120 @@
       track.addEventListener('scroll', () => { wrap.scrollLeft = track.scrollLeft; }, { passive: true });
       window.addEventListener('resize', syncFixedScrollbar);
     });
+  </script>
+
+  <!-- SINCRONIZACIÓN EN LA NUBE (FIRESTORE) PARA EMPRESAS, REGISTROS Y ACUSES -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ctc-obligaciones-app';
+    let db = null;
+    let currentUser = null;
+    let isApplyingRemote = false;
+
+    async function initCloudSync() {
+      if (typeof __firebase_config === 'undefined') return;
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+
+        // Escucha en tiempo real el estado compartido (empresas, registros, años)
+        const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_state', 'main');
+        onSnapshot(stateRef, (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          isApplyingRemote = true;
+          try {
+            if (Array.isArray(data.companies) && data.companies.length) companies = data.companies;
+            if (data.records) records = data.records;
+            if (Array.isArray(data.availableYears) && data.availableYears.length) availableYears = data.availableYears;
+            if (typeof populateFilters === 'function') populateFilters();
+            if (typeof renderAll === 'function') renderAll();
+          } finally {
+            isApplyingRemote = false;
+          }
+        }, (err) => console.error('Error escuchando nube:', err));
+
+        // Envolver saveState para subir cambios a la nube
+        const origSaveState = window.saveState;
+        window.saveState = function () {
+          if (typeof origSaveState === 'function') origSaveState();
+          if (isApplyingRemote || !db || !currentUser) return;
+          setDoc(stateRef, {
+            companies,
+            records,
+            availableYears,
+            updatedAt: Date.now()
+          }).catch(e => console.error('Error guardando estado en nube:', e));
+        };
+
+        // Envolver saveAcuseBlob para subir también el PDF/XML a la nube (hasta ~700 KB)
+        const origSaveAcuse = window.saveAcuseBlob;
+        window.saveAcuseBlob = async function (op, file) {
+          if (typeof origSaveAcuse === 'function') await origSaveAcuse(op, file);
+          if (!db || !currentUser || !op || !file) return;
+          if (file.size > 720 * 1024) {
+            if (typeof showToast === 'function') showToast('Acuse guardado local (supera 700 KB para la nube)');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const acuseRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
+              await setDoc(acuseRef, {
+                name: file.name,
+                type: file.type || 'application/pdf',
+                dataUrl: reader.result,
+                savedAt: Date.now()
+              });
+            } catch (err) {
+              console.error('Error subiendo acuse a nube:', err);
+            }
+          };
+          reader.readAsDataURL(file);
+        };
+
+        // Envolver getAcuseBlob para descargar desde la nube si no está en el navegador local
+        const origGetAcuse = window.getAcuseBlob;
+        window.getAcuseBlob = async function (op) {
+          if (typeof origGetAcuse === 'function') {
+            const localRec = await origGetAcuse(op);
+            if (localRec && localRec.blob) return localRec;
+          }
+          if (!db || !currentUser || !op) return null;
+          try {
+            const acuseRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
+            const snap = await getDoc(acuseRef);
+            if (!snap.exists()) return null;
+            const d = snap.data();
+            const res = await fetch(d.dataUrl);
+            const blob = await res.blob();
+            return { name: d.name, type: d.type, blob };
+          } catch (err) {
+            console.error('Error leyendo acuse de nube:', err);
+            return null;
+          }
+        };
+      } catch (e) {
+        console.error('Error iniciando nube:', e);
+      }
+    }
+
+    initCloudSync();
   </script>
 </body>
 </html>
