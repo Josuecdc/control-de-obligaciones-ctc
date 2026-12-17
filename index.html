@@ -92,6 +92,7 @@
         <input type="file" id="excel-import-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportExcel(this.files[0]); this.value='';" />
         <button type="button" onclick="openPasteExcelModal()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition">📋 Pegar desde Excel</button>
         <button type="button" onclick="openExportCenterModal()" class="px-3 py-1.5 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-bold shadow-sm transition">📥 Exportar Excel / PDF</button>
+        <button type="button" onclick="saveAllAndBackup()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">💾 Guardar Todo</button>
         <button type="button" onclick="backupJson()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Respaldar</button>
         <button type="button" onclick="shareLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">🔗 Compartir Link</button>
         <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">
@@ -109,7 +110,7 @@
     <section class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
       <div>
         <h2 class="text-sm font-extrabold text-slate-900">Subir Acuses (PDF / XML) — Lectura Automática</h2>
-        <p class="text-xs text-slate-500">Detecta RFC, periodo, año, folio, importe, línea de captura, vencimiento, <span class="font-bold text-slate-700">NORMAL / COMPLEMENTARIA</span>, SUA/ISN e impuestos declarados.</p>
+        <p class="text-xs text-slate-500">Detecta RFC, periodo, año, folio, importe, línea de captura, vencimiento, fecha de presentación, <span class="font-bold text-slate-700">NORMAL / COMPLEMENTARIA</span>, SUA/ISN e impuestos declarados.</p>
       </div>
       <label class="px-4 py-2.5 rounded-xl bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-extrabold cursor-pointer shadow transition">
         Seleccionar Acuses (PDF / XML)
@@ -272,11 +273,29 @@
   </main>
 
   <!-- BOTÓN FLOTANTE DE PAGOS -->
-  <button type="button" onclick="scrollToPayments()" title="Ir a Vencimientos y Calendario de Pago" class="fixed bottom-16 right-5 z-50 px-4 py-2.5 rounded-full bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-extrabold shadow-2xl border border-white/20 flex items-center gap-2 transition">
+  <button type="button" onclick="openPaymentsModal()" title="Ver vencimientos y líneas de captura por pagar" class="fixed bottom-16 right-5 z-50 px-4 py-2.5 rounded-full bg-ctc-900 hover:bg-ctc-800 text-white text-xs font-extrabold shadow-2xl border border-white/20 flex items-center gap-2 transition">
     <span class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black">$</span>
     <span>Pagos</span>
     <span id="floating-payments-count" class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold hidden">0</span>
   </button>
+
+  <!-- MODAL DE PAGOS / VENCIMIENTOS DE LÍNEAS DE CAPTURA -->
+  <div id="payments-modal" class="fixed inset-0 z-[82] hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-ctc-900 text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] text-purple-200 font-bold uppercase tracking-wider">CTConsultoría • Líneas de Captura</div>
+          <h3 id="payments-modal-title" class="text-base font-extrabold">Pagos Pendientes y Vencimientos</h3>
+        </div>
+        <button type="button" onclick="closePaymentsModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
+      </div>
+      <div id="payments-modal-body" class="p-4 overflow-y-auto flex-1 bg-slate-50 space-y-3"></div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="closePaymentsModal(); scrollToPayments();" class="px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Ir a la sección de Vencimientos</button>
+        <button type="button" onclick="closePaymentsModal()" class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- BARRA HORIZONTAL FIJA INFERIOR -->
   <div id="fixed-hscroll-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 hidden w-[min(94vw,1280px)] bg-white/95 backdrop-blur border border-slate-300 rounded-full px-3 py-1.5 shadow-xl flex items-center gap-2">
@@ -314,10 +333,39 @@
         </div>
         <button type="button" onclick="closeAcuseViewer()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-bold">✕</button>
       </div>
+      <div id="acuse-viewer-doc-tabs" class="px-5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 gap-1">
+          <button type="button" id="viewer-tab-orig" onclick="setViewerDocMode('ORIG')" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-ctc-900 text-white transition">
+            📄 Acuse Original
+          </button>
+          <button type="button" id="viewer-tab-pay" onclick="setViewerDocMode('PAY')" class="px-3 py-1 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-white/70 transition">
+            💵 Acuse de Pago
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="viewer-delete-doc-btn" onclick="deleteCurrentViewerDoc()" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+            🗑 Borrar documento
+          </button>
+        </div>
+      </div>
       <div id="acuse-viewer-body" class="p-4 overflow-y-auto flex-1 bg-slate-100 flex flex-col items-center gap-3 min-h-[280px]"></div>
+      <div id="acuse-viewer-payment-bar" class="hidden px-5 py-2.5 bg-emerald-50/90 border-t border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-extrabold text-emerald-950">💳 Pago de este acuse:</span>
+          <span id="acuse-viewer-amount" class="font-black text-emerald-800"></span>
+          <label class="font-bold text-slate-700 ml-2">Fecha de pago:</label>
+          <input type="date" id="acuse-viewer-paid-date" onchange="saveViewerPaymentDate(this.value)" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900" />
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition">
+            💵 Subir / Reemplazar Pago
+            <input type="file" accept=".pdf,.xml,.jpg,.jpeg,.png,application/pdf,text/xml,image/*" class="hidden" onchange="attachViewerPaymentReceipt(this.files[0]); this.value='';" />
+          </label>
+        </div>
+      </div>
       <div class="px-5 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <label class="px-3 py-1.5 rounded-xl bg-ctc-100 hover:bg-purple-200 text-ctc-900 text-xs font-bold cursor-pointer">
-          📎 Adjuntar / Reemplazar PDF o XML
+          📎 Subir / Reemplazar Acuse Original
           <input type="file" accept=".pdf,.xml,application/pdf,text/xml" class="hidden" onchange="attachAcuseToViewer(this.files[0]); this.value='';" />
         </label>
         <div class="flex items-center gap-2">
@@ -543,6 +591,8 @@
     let activeDetailRfc = '';
     let activeDetailPeriod = '';
     let currentViewerOp = '';
+    let currentViewerMetaKey = '';
+    let currentViewerMode = 'ORIG';
 
     /* =========================================================================
        UTILIDADES
@@ -700,6 +750,17 @@
         await window.__ctcCloudSaveAcuse(op, file);
       }
     }
+    async function deleteAcuseBlob(op, metaKey = '') {
+      const db = await openVault();
+      if (db) {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        if (op) tx.objectStore(STORE_NAME).delete('OP_' + op);
+        if (metaKey) tx.objectStore(STORE_NAME).delete('REC_' + metaKey);
+      }
+      if (op && typeof window.__ctcCloudDeleteAcuse === 'function') {
+        await window.__ctcCloudDeleteAcuse(op);
+      }
+    }
     async function getAcuseBlob(op, metaKey = '') {
       if (op && typeof window.__ctcCloudGetAcuse === 'function') {
         const cloudRec = await window.__ctcCloudGetAcuse(op);
@@ -759,6 +820,7 @@
 
     function setMatrixView(view) {
       activeMatrixView = view;
+      if (view === 'GENERAL') selectedObCard = '';
       document.querySelectorAll('.mview-btn').forEach(btn => {
         if (btn.dataset.mview === view) {
           btn.className = 'mview-btn px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white';
@@ -766,6 +828,7 @@
           btn.className = 'mview-btn px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
         }
       });
+      renderObligationCards();
       renderBoard();
     }
 
@@ -882,6 +945,67 @@
     function scrollToPayments() {
       const sec = document.getElementById('capture-lines-section');
       if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openPaymentsModal() {
+      const modal = document.getElementById('payments-modal');
+      const title = document.getElementById('payments-modal-title');
+      const body = document.getElementById('payments-modal-body');
+      if (!modal || !body) return;
+
+      const items = getCaptureLineItems();
+      const total = items.reduce((acc, x) => acc + x.amount, 0);
+      if (title) title.textContent = `Pagos Pendientes — ${MONTHS_ES[activePeriod]} ${currentExerciseYear} (${formatMoney(total)})`;
+
+      if (!items.length) {
+        body.innerHTML = `
+          <div class="text-center py-10 space-y-2">
+            <div class="text-3xl">✅</div>
+            <div class="text-sm font-extrabold text-slate-800">Sin líneas de captura pendientes en ${MONTHS_ES[activePeriod]} ${currentExerciseYear}</div>
+            <p class="text-xs text-slate-500">Cuando subas acuses con importe o línea de captura (SAT, IMSS/SUA, ISN o RESICO) aparecerán aquí con su fecha de vencimiento.</p>
+          </div>`;
+      } else {
+        body.innerHTML = items.map(it => {
+          const badgeCls = it.obKey === 'imss'
+            ? 'bg-purple-100 text-purple-800 border-purple-200'
+            : it.obKey === 'isn'
+              ? 'bg-amber-100 text-amber-800 border-amber-200'
+              : it.obKey === 'retprof'
+                ? 'bg-sky-100 text-sky-800 border-sky-200'
+                : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+          const tagLabel = it.obKey === 'imss' ? 'SUA / IMSS' : it.obKey === 'isn' ? 'ISN' : it.obKey === 'retprof' ? 'RESICO' : 'SAT';
+          const recKey = `${currentExerciseYear}|${it.rfc}|${it.period}|${it.obKey}`;
+          return `
+            <div class="rounded-2xl border border-slate-200 bg-white p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${badgeCls}">${tagLabel}</span>
+                  <span class="text-xs font-extrabold text-slate-900">${escapeHtml(it.name)}</span>
+                  <span class="text-[11px] font-bold text-slate-500">(${escapeHtml(it.rfc)})</span>
+                </div>
+                <div class="text-[11px] text-slate-600">
+                  <b>Línea de captura:</b> <span class="font-mono font-bold text-slate-900">${escapeHtml(it.captureLine)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px]">
+                  <span class="text-rose-700 font-extrabold">Vence: ${escapeHtml(formatDisplayDate(it.dueDate))}</span>
+                  <button type="button" onclick="openAcuseViewer('${escapeHtml(it.operation)}','${escapeHtml(recKey)}')" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-extrabold hover:bg-indigo-100 transition">📄 Ver Acuse${it.operation ? ' (' + escapeHtml(it.operation) + ')' : ''}</button>
+                </div>
+              </div>
+              <div class="text-right shrink-0 space-y-1.5">
+                <div class="text-base font-black text-ctc-900">${formatMoney(it.amount)}</div>
+                ${it.paid
+                  ? '<span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✔ Pagada</span>'
+                  : `<button type="button" onclick="markLinePaid('${escapeHtml(it.rfc)}','${it.period}','${it.obKey}'); openPaymentsModal();" class="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold transition">Marcar Pagada</button>`}
+              </div>
+            </div>`;
+        }).join('');
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closePaymentsModal() {
+      const modal = document.getElementById('payments-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function markLinePaid(rfc, period, obKey) {
@@ -1036,14 +1160,15 @@
                 const opBtn = it.operation
                   ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">${escapeHtml(it.operation)}</button></div>`
                   : (it.status === 'FILED' ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">Ver PDF</button></div>` : '');
+                const filedLine = it.filedAt ? `<div class="text-[9px] text-slate-500 font-semibold mt-0.5">Pres: ${escapeHtml(it.filedAt)}</div>` : '';
                 if (it.notObligated || it.status === 'NA') {
                   return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-bold text-slate-500">No aplica</div></td>`;
                 }
                 if (isObligationUnpaid(it, ob.hasPayment)) {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div>${opBtn}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}${filedLine}</div></td>`;
                 }
                 if (it.status === 'FILED') {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}${filedLine}</div></td>`;
                 }
                 return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-bold text-amber-800">⏳ Pendiente<div class="text-[9px] font-normal text-amber-700">Clic para capturar</div></div></td>`;
               }).join('')}
@@ -1068,18 +1193,21 @@
               const it = ensureRecord(c.rfc, m)[ob.key];
               let cls = 'bg-amber-50 text-amber-800 border-amber-200';
               let txt = 'Pend.';
+              let subHtml = '';
               let clickJs = `openDetailModal('${escapeHtml(c.rfc)}','${m}')`;
               if (it.notObligated || it.status === 'NA') { cls = 'bg-slate-100 text-slate-500 border-slate-200'; txt = 'N/A'; }
               else if (isObligationUnpaid(it, ob.hasPayment)) {
                 cls = 'bg-rose-50 text-rose-700 border-rose-200';
                 txt = it.operation ? escapeHtml(it.operation) : formatMoney(it.amount);
-                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}')`;
+                subHtml = `<div class="text-[8px] font-bold text-slate-600 leading-tight mt-0.5">${escapeHtml(it.type || 'NORMAL')}</div>${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
+                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}','${currentExerciseYear}|${escapeHtml(c.rfc)}|${m}|${ob.key}')`;
               } else if (it.status === 'FILED') {
                 cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                 txt = it.operation ? escapeHtml(it.operation) : '✔';
-                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}')`;
+                subHtml = `<div class="text-[8px] font-bold text-slate-600 leading-tight mt-0.5">${escapeHtml(it.type || 'NORMAL')}</div>${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
+                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}','${currentExerciseYear}|${escapeHtml(c.rfc)}|${m}|${ob.key}')`;
               }
-              return `<td onclick="${clickJs}" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 px-1 text-[10px] font-extrabold truncate" title="${escapeHtml(txt)}">${txt}</div></td>`;
+              return `<td onclick="${clickJs}" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 px-1 text-[10px] font-extrabold truncate" title="${escapeHtml(txt)}">${txt}${subHtml}</div></td>`;
             }).join('')}
           </tr>
         `).join('');
@@ -1163,20 +1291,47 @@
         <div class="space-y-2">
           ${OBLIGATIONS.map(ob => {
             const it = rec[ob.key];
+            const recKey = `${currentExerciseYear}|${rfc}|${period}|${ob.key}`;
+            const payKey = `PAY_${recKey}`;
             return `
-              <div class="bg-white border border-slate-200 rounded-2xl p-3 grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
-                <div class="md:col-span-2">
-                  <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.label)}</div>
-                  ${it.operation ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] font-bold text-indigo-700 underline">Ver acuse ${escapeHtml(it.operation)}</button>` : ''}
+              <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
+                  <div class="md:col-span-2">
+                    <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.label)}</div>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                      ${(it.operation || it.status === 'FILED') ? `<button type="button" onclick="openAcuseViewer('${escapeHtml(it.operation)}','${escapeHtml(recKey)}')" class="text-[10px] font-bold text-indigo-700 underline">📄 Ver acuse${it.operation ? ' ' + escapeHtml(it.operation) : ''}</button>` : ''}
+                      <label class="text-[10px] font-bold text-purple-800 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-lg cursor-pointer transition">
+                        ${it.operation ? 'Reemplazar acuse' : 'Subir acuse'}
+                        <input type="file" accept=".pdf,.xml,application/pdf,text/xml" class="hidden" onchange="replaceObligationAcuse('${ob.key}', this.files[0]); this.value='';" />
+                      </label>
+                    </div>
+                  </div>
+                  <select onchange="updateObField('${ob.key}','status',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold">
+                    <option value="PENDING" ${it.status === 'PENDING' ? 'selected' : ''}>Pendiente</option>
+                    <option value="FILED" ${it.status === 'FILED' ? 'selected' : ''}>Presentado</option>
+                    <option value="NA" ${it.status === 'NA' ? 'selected' : ''}>No aplica</option>
+                  </select>
+                  <input value="${escapeHtml(it.operation)}" placeholder="Folio / Operación" onchange="updateObField('${ob.key}','operation',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+                  <input type="number" step="0.01" value="${it.amount || ''}" placeholder="$ Importe" onchange="updateObField('${ob.key}','amount',parseFloat(this.value)||0)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+                  <label class="text-[11px] font-bold flex items-center gap-1 justify-end"><input type="checkbox" ${it.paid ? 'checked' : ''} onchange="updateObField('${ob.key}','paid',this.checked)" /> Pagada</label>
                 </div>
-                <select onchange="updateObField('${ob.key}','status',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold">
-                  <option value="PENDING" ${it.status === 'PENDING' ? 'selected' : ''}>Pendiente</option>
-                  <option value="FILED" ${it.status === 'FILED' ? 'selected' : ''}>Presentado</option>
-                  <option value="NA" ${it.status === 'NA' ? 'selected' : ''}>No aplica</option>
-                </select>
-                <input value="${escapeHtml(it.operation)}" placeholder="Folio / Operación" onchange="updateObField('${ob.key}','operation',this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
-                <input type="number" step="0.01" value="${it.amount || ''}" placeholder="$ Importe" onchange="updateObField('${ob.key}','amount',parseFloat(this.value)||0)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" />
-                <label class="text-[11px] font-bold flex items-center gap-1 justify-end"><input type="checkbox" ${it.paid ? 'checked' : ''} onchange="updateObField('${ob.key}','paid',this.checked)" /> Pagada</label>
+                ${ob.hasPayment ? `
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-slate-600">Fecha de pago:</span>
+                    <input type="date" value="${escapeHtml(it.paidDate || '')}" onchange="updateObField('${ob.key}','paidDate',this.value); if(this.value) updateObField('${ob.key}','paid',true);" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold" />
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openAcuseViewer('${escapeHtml(payKey)}','${escapeHtml(payKey)}')" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                      💵 Ver acuse de pago
+                    </button>
+                    <label class="text-[10px] font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 rounded-lg cursor-pointer transition">
+                      📎 Subir / Reemplazar pago
+                      <input type="file" accept=".pdf,.xml,.jpg,.jpeg,.png,application/pdf,text/xml,image/*" class="hidden" onchange="uploadPaymentReceipt('${ob.key}', this.files[0]); this.value='';" />
+                    </label>
+                  </div>
+                </div>
+                ` : ''}
               </div>
             `;
           }).join('')}
@@ -1194,7 +1349,6 @@
       const next = cur === '' ? 'DONE' : cur === 'DONE' ? 'NA' : '';
       rec._conceptManual[cid] = next;
 
-      // Sincroniza automáticamente el estatus de la tarjeta superior cuando se marca Falta / N/A / Listo
       const conceptToOb = { sua: 'imss', isn: 'isn', isr_resico: 'retprof', iva_resico: 'retprof' };
       const obKey = conceptToOb[cid];
       if (obKey && rec[obKey]) {
@@ -1237,12 +1391,31 @@
       renderAll();
     }
 
-    /* =========================================================================
-       LECTURA AUTOMÁTICA DE ACUSES PDF / XML (TODAS LAS EMPRESAS)
-    ========================================================================= */
-    function detectConcepts(text) {
-      const u = String(text || '').toUpperCase();
-      return CONCEPT_CHECKLIST.filter(c => c.keywords.some(k => u.includes(k))).map(c => c.id);
+    async function replaceObligationAcuse(obKey, file) {
+      if (!file || !activeDetailRfc || !activeDetailPeriod) return;
+      const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
+      const it = rec[obKey];
+      const recKey = `${currentExerciseYear}|${activeDetailRfc}|${activeDetailPeriod}|${obKey}`;
+      await saveAcuseBlob(it.operation || recKey, file, recKey);
+      it.status = 'FILED';
+      saveState();
+      renderAll();
+      openDetailModal(activeDetailRfc, activeDetailPeriod);
+      showToast('✔ Acuse reemplazado y sincronizado en la nube');
+    }
+
+    async function uploadPaymentReceipt(obKey, file) {
+      if (!file || !activeDetailRfc || !activeDetailPeriod) return;
+      const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
+      const it = rec[obKey];
+      const payKey = `PAY_${currentExerciseYear}|${activeDetailRfc}|${activeDetailPeriod}|${obKey}`;
+      await saveAcuseBlob(payKey, file, payKey);
+      it.paid = true;
+      if (!it.paidDate) it.paidDate = new Date().toISOString().slice(0, 10);
+      saveState();
+      renderAll();
+      openDetailModal(activeDetailRfc, activeDetailPeriod);
+      showToast('✔ Comprobante de pago guardado y sincronizado en la nube');
     }
 
     async function extractPdfText(file) {
@@ -1298,36 +1471,48 @@
           if (!matchedComp) continue;
 
           // Detecta obligación
-          let obKey = forcedObKey || 'sat';
+          // Detecta obligación automáticamente leyendo el contenido del archivo
+          let obKey = 'sat';
           const isSua = /SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|IMSS/.test(upper);
-          const isIsn = /ISN|SOBRE\s+N[ÓO]MINAS|IMPUESTO\s+SOBRE\s+NOMINA|TESORER[ÍI]A|FINANZAS/.test(upper);
-          if (!forcedObKey) {
-            if (isSua) obKey = 'imss';
-            else if (isIsn) obKey = 'isn';
-            else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
-            else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
-            else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
-          }
+          const isIsn = /ISN|IMPUESTO\s+SOBRE\s+N[ÓO]MINAS|SOBRE\s+NOMINAS|TRABAJADORES\s+GRAVADOS|REMUNERACIONES\s+GRAVADAS|FORMATO\s+M[ÚU]LTIPLE\s+DE\s+PAGO\s+A\s+LA\s+TESORER[ÍI]A|TESORER[ÍI]A|FINANZAS/.test(upper);
+          if (isSua) obKey = 'imss';
+          else if (isIsn) obKey = 'isn';
+          else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
+          else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
+          else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
+          else if (forcedObKey) obKey = forcedObKey;
 
-          // Detecta periodo y año (soporta "202611", "11-2026", "11.2026" o nombre del mes)
+          // Detecta periodo y año: SIEMPRE prioriza el "Período de la declaración" (no la fecha de presentación)
           let period = activePeriod;
           let year = currentExerciseYear;
+          const periodLabelMatch = upper.match(/PER[ÍI]ODO\s+(?:DE\s+LA\s+DECLARACI[ÓO]N|QUE\s+COMPRENDE)?[:\s]*(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b/);
           const yyyyMm = upper.match(/PERIODO[:\s]*(202[4-9]|203\d)(0[1-9]|1[0-2])\b/);
           const mmYyyy = upper.match(/\b(0[1-9]|1[0-2])[-./_](202[4-9]|203\d)\b/);
-          if (yyyyMm) {
+          if (periodLabelMatch) {
+            const found = MONTH_KEYS.find(mk => MONTHS_ES[mk].toUpperCase() === periodLabelMatch[1]);
+            if (found) period = found;
+            const yrMatch = upper.match(/EJERCICIO[:\s]*(20\d{2})/) || upper.match(/\b(202[4-9]|203\d)\b/);
+            if (yrMatch) year = yrMatch[1];
+          } else if (yyyyMm) {
             year = yyyyMm[1];
             period = yyyyMm[2];
           } else if (mmYyyy) {
             period = mmYyyy[1];
             year = mmYyyy[2];
           } else {
-            MONTH_KEYS.forEach(mk => {
-              if (upper.includes(MONTHS_ES[mk].toUpperCase())) period = mk;
-            });
+            const firstMonth = upper.match(/\b(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b/);
+            if (firstMonth) {
+              const found = MONTH_KEYS.find(mk => MONTHS_ES[mk].toUpperCase() === firstMonth[1]);
+              if (found) period = found;
+            }
             const yrMatch = upper.match(/EJERCICIO[:\s]*(20\d{2})/) || upper.match(/\b(202[4-9]|203\d)\b/);
             if (yrMatch) year = yrMatch[1];
           }
           if (!availableYears.includes(year)) availableYears.push(year);
+
+          // Fecha de presentación (se muestra abajo de cada impuesto)
+          const filedMatch = upper.match(/FECHA\s+(?:Y\s+HORA\s+)?DE\s+PRESENTACI[ÓO]N[:\s]*(\d{2}\/\d{2}\/\d{4})/);
+          const filedAt = filedMatch ? filedMatch[1] : '';
 
           // Operación / Folio, importe, línea de captura y vencimiento
           let op = '';
@@ -1373,7 +1558,6 @@
             amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
             const lcMatch = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[:\s]*((?:[A-Z0-9]{4}\s+){3,5}[A-Z0-9]{2,4})/);
             const lcCandidate = lcMatch ? lcMatch[1].trim() : '';
-            // Evita confundir texto espaciado como "C O N T R I B U..." con una línea de captura real
             captureLine = (lcCandidate && (lcCandidate.match(/\d/g) || []).length >= 8) ? lcCandidate : '';
             const vigMatch = upper.match(/VIGENTE\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = vigMatch ? `${vigMatch[3]}-${vigMatch[2]}-${vigMatch[1]}` : '';
@@ -1385,6 +1569,7 @@
           const recKey = `${year}|${matchedComp.rfc}|${period}|${obKey}`;
           cur.status = 'FILED';
           cur.type = isComp ? 'COMPLEMENTARIA' : 'NORMAL';
+          if (filedAt) cur.filedAt = filedAt;
           if (op) cur.operation = op;
           await saveAcuseBlob(op, file, recKey);
           if (amount > 0) cur.amount = amount;
@@ -1404,28 +1589,152 @@
     /* =========================================================================
        VISOR DE ACUSES PDF / XML
     ========================================================================= */
-    let currentViewerMetaKey = '';
-    async function openAcuseViewer(op, metaKey = '') {
-      currentViewerOp = op || '';
-      currentViewerMetaKey = metaKey || '';
+    function resolveObligationFromMetaKey(metaKey) {
+      if (!metaKey) return null;
+      const clean = metaKey.replace(/^PAY_/, '');
+      const parts = clean.split('|');
+      if (parts.length < 4) return null;
+      const [yr, rfc, period, obKey] = parts;
+      const obMeta = OBLIGATIONS.find(o => o.key === obKey);
+      const rec = records[`${yr}|${rfc}|${period}`];
+      const item = rec && rec[obKey] ? rec[obKey] : null;
+      return { yr, rfc, period, obKey, obMeta, item };
+    }
+
+    function refreshViewerPaymentBar() {
+      const bar = document.getElementById('acuse-viewer-payment-bar');
+      const amtEl = document.getElementById('acuse-viewer-amount');
+      const dateEl = document.getElementById('acuse-viewer-paid-date');
+      const tabOrig = document.getElementById('viewer-tab-orig');
+      const tabPay = document.getElementById('viewer-tab-pay');
+      if (!bar) return;
+
+      if (tabOrig && tabPay) {
+        if (currentViewerMode === 'PAY') {
+          tabPay.className = 'px-3 py-1 rounded-lg text-xs font-extrabold bg-emerald-700 text-white transition';
+          tabOrig.className = 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-white/70 transition';
+        } else {
+          tabOrig.className = 'px-3 py-1 rounded-lg text-xs font-extrabold bg-ctc-900 text-white transition';
+          tabPay.className = 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-white/70 transition';
+        }
+      }
+
+      const ctx = resolveObligationFromMetaKey(currentViewerMetaKey);
+      const hasPaymentOb = ctx && ctx.obMeta && ctx.obMeta.hasPayment;
+      const hasAmount = ctx && ctx.item && Number(ctx.item.amount) > 0;
+
+      if (!hasPaymentOb && !hasAmount) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      if (amtEl) amtEl.textContent = hasAmount ? formatMoney(ctx.item.amount) : 'Con línea/importe';
+      if (dateEl) dateEl.value = (ctx && ctx.item && ctx.item.paidDate) ? ctx.item.paidDate : '';
+    }
+
+    function setViewerDocMode(mode) {
+      currentViewerMode = mode === 'PAY' ? 'PAY' : 'ORIG';
+      openAcuseViewer(currentViewerOp, currentViewerMetaKey, currentViewerMode);
+    }
+
+    function getActiveViewerKeys() {
+      const ctx = resolveObligationFromMetaKey(currentViewerMetaKey);
+      const baseKey = ctx ? `${ctx.yr}|${ctx.rfc}|${ctx.period}|${ctx.obKey}` : (currentViewerMetaKey || currentViewerOp);
+      if (currentViewerMode === 'PAY') {
+        const payKey = baseKey.startsWith('PAY_') ? baseKey : `PAY_${baseKey}`;
+        return { opKey: payKey, metaKey: payKey };
+      }
+      const origMeta = baseKey.replace(/^PAY_/, '');
+      const origOp = String(currentViewerOp || '').startsWith('PAY_') ? '' : currentViewerOp;
+      return { opKey: origOp, metaKey: origMeta };
+    }
+
+    async function deleteCurrentViewerDoc() {
+      const keys = getActiveViewerKeys();
+      await deleteAcuseBlob(keys.opKey, keys.metaKey);
+      const ctx = resolveObligationFromMetaKey(currentViewerMetaKey);
+      if (ctx && ctx.item) {
+        if (currentViewerMode === 'PAY') {
+          ctx.item.paid = false;
+          ctx.item.paidDate = '';
+        } else {
+          ctx.item.operation = '';
+          ctx.item.status = 'PENDING';
+        }
+        saveState();
+        renderAll();
+      }
+      openAcuseViewer(currentViewerOp, currentViewerMetaKey, currentViewerMode);
+      showToast(currentViewerMode === 'PAY' ? '🗑 Acuse de pago eliminado' : '🗑 Acuse original eliminado');
+    }
+
+    function saveViewerPaymentDate(isoDate) {
+      const ctx = resolveObligationFromMetaKey(currentViewerMetaKey);
+      if (!ctx || !ctx.item) return;
+      ctx.item.paidDate = isoDate || '';
+      if (isoDate) ctx.item.paid = true;
+      saveState();
+      renderAll();
+      refreshViewerPaymentBar();
+      showToast(isoDate ? `✔ Fecha de pago guardada (${formatDisplayDate(isoDate)})` : 'Fecha de pago limpiada');
+    }
+
+    async function attachViewerPaymentReceipt(file) {
+      if (!file) return;
+      const ctx = resolveObligationFromMetaKey(currentViewerMetaKey);
+      const baseKey = ctx ? `${ctx.yr}|${ctx.rfc}|${ctx.period}|${ctx.obKey}` : (currentViewerMetaKey || currentViewerOp);
+      const payKey = baseKey.startsWith('PAY_') ? baseKey : `PAY_${baseKey}`;
+      await saveAcuseBlob(payKey, file, payKey);
+      if (ctx && ctx.item) {
+        ctx.item.paid = true;
+        if (!ctx.item.paidDate) ctx.item.paidDate = new Date().toISOString().slice(0, 10);
+        saveState();
+        renderAll();
+      }
+      currentViewerMode = 'PAY';
+      openAcuseViewer(currentViewerOp, currentViewerMetaKey, 'PAY');
+      showToast('✔ Acuse de pago guardado y sincronizado en la nube');
+    }
+
+    async function openAcuseViewer(op, metaKey = '', forceMode = null) {
+      if (forceMode === 'ORIG' || forceMode === 'PAY') {
+        currentViewerMode = forceMode;
+      } else if (String(op || '').startsWith('PAY_') || String(metaKey || '').startsWith('PAY_')) {
+        currentViewerMode = 'PAY';
+      } else {
+        currentViewerMode = 'ORIG';
+      }
+      if (op && !String(op).startsWith('PAY_')) currentViewerOp = op;
+      if (metaKey && !String(metaKey).startsWith('PAY_')) currentViewerMetaKey = metaKey;
+
       const modal = document.getElementById('acuse-viewer-modal');
       const title = document.getElementById('acuse-viewer-title');
       const body = document.getElementById('acuse-viewer-body');
       const dl = document.getElementById('acuse-viewer-download');
-      title.textContent = op ? `Operación / Folio: ${op}` : 'Acuse PDF / XML';
+      const isPayView = currentViewerMode === 'PAY';
+      const origOpDisplay = String(currentViewerOp || '').startsWith('PAY_') ? '' : currentViewerOp;
+
+      title.textContent = isPayView
+        ? `Comprobante / Acuse de Pago${origOpDisplay ? ' • Folio ' + origOpDisplay : ''}`
+        : (origOpDisplay ? `Acuse Original — Operación / Folio: ${origOpDisplay}` : 'Acuse Original PDF / XML');
       body.innerHTML = '<div class="text-xs text-slate-500 py-8">Cargando acuse...</div>';
       dl.classList.add('hidden');
+      refreshViewerPaymentBar();
       modal.classList.remove('hidden');
 
-      const record = await getAcuseBlob(op, metaKey);
+      const keys = getActiveViewerKeys();
+      const record = await getAcuseBlob(keys.opKey, keys.metaKey);
       if (!record || !record.blob) {
-        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">${op ? 'Folio / Operación ' + escapeHtml(op) : 'Acuse sin archivo'}</div><p class="text-xs text-slate-500 max-w-sm">Este registro aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
+        body.innerHTML = isPayView
+          ? `<div class="text-center py-10 space-y-2"><div class="text-4xl">💵</div><div class="text-sm font-extrabold text-slate-900">Sin acuse de pago adjunto</div><p class="text-xs text-slate-500 max-w-sm">Usa el botón verde <b>Subir / Reemplazar Pago</b> abajo para adjuntar el comprobante de pago.</p></div>`
+          : `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">${origOpDisplay ? 'Folio / Operación ' + escapeHtml(origOpDisplay) : 'Acuse sin archivo'}</div><p class="text-xs text-slate-500 max-w-sm">Este registro aún no tiene su PDF/XML guardado en este navegador. Usa <b>Subir / Reemplazar Acuse Original</b> abajo para cargarlo.</p></div>`;
         return;
       }
 
       const url = URL.createObjectURL(record.blob);
       dl.href = url;
-      dl.download = record.name || `Acuse_${op}.pdf`;
+      dl.download = record.name || (isPayView ? `Pago_${origOpDisplay || 'acuse'}.pdf` : `Acuse_${origOpDisplay || 'original'}.pdf`);
       dl.classList.remove('hidden');
 
       if ((record.type || '').includes('pdf') || /\.pdf$/i.test(record.name || '')) {
@@ -1442,6 +1751,8 @@
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
           body.appendChild(canvas);
         }
+      } else if ((record.type || '').startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(record.name || '')) {
+        body.innerHTML = `<img src="${url}" alt="Comprobante" class="max-w-full max-h-[65vh] rounded-lg shadow bg-white object-contain" />`;
       } else {
         const txt = await record.blob.text();
         body.innerHTML = `<pre class="w-full max-h-[65vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(txt)}</pre>`;
@@ -1451,10 +1762,11 @@
       document.getElementById('acuse-viewer-modal').classList.add('hidden');
     }
     async function attachAcuseToViewer(file) {
-      if (!file || (!currentViewerOp && !currentViewerMetaKey)) return;
-      await saveAcuseBlob(currentViewerOp, file, currentViewerMetaKey);
-      openAcuseViewer(currentViewerOp, currentViewerMetaKey);
-      showToast('Acuse vinculado correctamente');
+      if (!file) return;
+      const keys = getActiveViewerKeys();
+      await saveAcuseBlob(keys.opKey || currentViewerOp, file, keys.metaKey || currentViewerMetaKey);
+      openAcuseViewer(currentViewerOp, currentViewerMetaKey, 'ORIG');
+      showToast('✔ Acuse original vinculado correctamente');
     }
 
     /* =========================================================================
@@ -1688,17 +2000,17 @@
       if (sel) sel.value = 'CAPTURE_LINES';
       runCustomExport('EXCEL');
     }
-
-    function openNewCompanyModal() {
-      const rfc = prompt('RFC de la nueva empresa:');
-      if (!rfc) return;
-      const name = prompt('Razón Social:') || rfc;
-      companies.push({ rfc: normRfc(rfc), name: name.toUpperCase(), manager: '', incharge: '', type: 'EXTERNA' });
+    function saveAllAndBackup() {
       saveState();
-      renderAll();
-      showToast('Empresa agregada');
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Respaldo_CTC_${stamp}.json`;
+      a.click();
+      showToast('💾 Guardado y respaldo descargado automáticamente');
     }
-
     function backupJson() {
       const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -1775,7 +2087,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const badge = document.getElementById('cloud-sync-badge');
     const setBadge = (text, cls) => {
@@ -1829,7 +2141,6 @@
 
         setBadge('☁ Sincronizado', 'bg-emerald-100 text-emerald-800');
 
-        // Escucha en tiempo real del estado compartido
         const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_state', 'main');
         onSnapshot(stateRef, (snap) => {
           if (!snap.exists()) return;
@@ -1884,7 +2195,6 @@
 
     window.__ctcCloudSaveAcuse = async function (op, file) {
       if (!db || !user || !op || !file) return;
-      // Límite de seguridad por documento en la nube (~700 KB)
       if (file.size > 700 * 1024) {
         showToast('Acuse guardado local (supera 700 KB para enlace en nube)');
         return;
@@ -1904,6 +2214,16 @@
       } catch (err) {
         console.warn('Cloud saveAcuse error:', err);
         setBadge('☁ Error acuse', 'bg-rose-100 text-rose-700');
+      }
+    };
+
+    window.__ctcCloudDeleteAcuse = async function (op) {
+      if (!db || !user || !op) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.warn('Cloud deleteAcuse error:', err);
       }
     };
 
