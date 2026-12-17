@@ -950,17 +950,52 @@
       if (!grid) return;
       const comps = getFilteredCompanies();
       grid.innerHTML = OBLIGATIONS.map(ob => {
-        const missing = comps.filter(c => !isObligationCompleted(ensureRecord(c.rfc, activePeriod)[ob.key], ob.hasPayment)).length;
+        const missingUpload = comps.filter(c => {
+          const it = ensureRecord(c.rfc, activePeriod)[ob.key];
+          return !it.notObligated && it.status !== 'NA' && it.status !== 'FILED';
+        }).length;
+        const unpaidOnly = comps.filter(c => {
+          const it = ensureRecord(c.rfc, activePeriod)[ob.key];
+          return isObligationUnpaid(it, ob.hasPayment);
+        }).length;
+        const totalMissing = missingUpload + unpaidOnly;
         const isSel = selectedObCard === ob.key;
-        const done = missing === 0;
+        const done = totalMissing === 0;
+        const uploadedWaitPay = !done && missingUpload === 0 && unpaidOnly > 0;
+
+        const cardCls = isSel
+          ? 'ctc-card-selected'
+          : done
+            ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50'
+            : uploadedWaitPay
+              ? 'border-rose-300 bg-rose-50/70 hover:bg-rose-50'
+              : 'border-amber-200 bg-amber-50/50 hover:bg-amber-50';
+
+        const badgeCls = done
+          ? 'bg-emerald-100 text-emerald-800'
+          : uploadedWaitPay
+            ? 'bg-rose-100 text-rose-800'
+            : 'bg-amber-100 text-amber-800';
+
+        const badgeText = done ? '✓ Listo' : uploadedWaitPay ? '$ Falta Pago' : 'Pend.';
+        const statusText = done
+          ? '0 faltantes'
+          : uploadedWaitPay
+            ? `${unpaidOnly} acuse subido (por pagar)`
+            : unpaidOnly > 0
+              ? `${missingUpload} sin acuse • ${unpaidOnly} por pagar`
+              : `${missingUpload} faltantes`;
+
+        const statusTextCls = done ? 'text-emerald-700' : uploadedWaitPay ? 'text-rose-700' : 'text-amber-800';
+
         return `
-          <div onclick="selectObligationCard('${ob.key}')" class="cursor-pointer rounded-2xl border p-3.5 transition ${isSel ? 'ctc-card-selected' : (done ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50' : 'border-amber-200 bg-amber-50/50 hover:bg-amber-50')}">
+          <div onclick="selectObligationCard('${ob.key}')" class="cursor-pointer rounded-2xl border p-3.5 transition ${cardCls}">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <span class="text-xs font-extrabold text-slate-900">${escapeHtml(ob.short)}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${done ? '✓ Listo' : 'Pend.'}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${badgeText}</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold ${done ? 'text-emerald-700' : 'text-amber-800'}">${missing} faltantes</span>
+              <span class="text-[11px] font-bold ${statusTextCls}">${statusText}</span>
               <label onclick="event.stopPropagation()" class="text-[11px] font-extrabold text-ctc-900 underline cursor-pointer">
                 ${escapeHtml(ob.uploadLabel)}
                 <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, '${ob.key}'); this.value='';" />
@@ -1207,6 +1242,8 @@
               ${cols.map(ob => {
                 const it = rec[ob.key];
                 const recKey = `${currentExerciseYear}|${c.rfc}|${activePeriod}|${ob.key}`;
+                const hideType = ob.key === 'imss' || ob.key === 'isn';
+                const typeLine = hideType ? '' : `<div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>`;
                 const opBtn = it.operation
                   ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">${escapeHtml(it.operation)}</button></div>`
                   : (it.status === 'FILED' ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">Ver PDF</button></div>` : '');
@@ -1215,10 +1252,10 @@
                   return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-bold text-slate-500">No aplica</div></td>`;
                 }
                 if (isObligationUnpaid(it, ob.hasPayment)) {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}${filedLine}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div>${typeLine}${opBtn}${filedLine}</div></td>`;
                 }
                 if (it.status === 'FILED') {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}${filedLine}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div>${typeLine}${opBtn}${filedLine}</div></td>`;
                 }
                 return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-bold text-amber-800">⏳ Pendiente<div class="text-[9px] font-normal text-amber-700">Clic para capturar</div></div></td>`;
               }).join('')}
@@ -1227,6 +1264,7 @@
         }).join('');
       } else {
         const ob = OBLIGATIONS.find(o => o.key === activeMatrixView) || OBLIGATIONS[0];
+        const hideType = ob.key === 'imss' || ob.key === 'isn';
         thead.innerHTML = `
           <tr>
             <th class="px-3 py-3 sticky left-0 bg-ctc-900 z-30 min-w-[230px]">RFC / Contribuyente</th>
@@ -1241,6 +1279,8 @@
             </td>
             ${MONTH_KEYS.map(m => {
               const it = ensureRecord(c.rfc, m)[ob.key];
+              const recKey = `${currentExerciseYear}|${c.rfc}|${m}|${ob.key}`;
+              const typeSub = hideType ? '' : `<div class="text-[8px] font-bold text-slate-600 leading-tight mt-0.5">${escapeHtml(it.type || 'NORMAL')}</div>`;
               let cls = 'bg-amber-50 text-amber-800 border-amber-200';
               let txt = 'Pend.';
               let subHtml = '';
@@ -1249,13 +1289,13 @@
               else if (isObligationUnpaid(it, ob.hasPayment)) {
                 cls = 'bg-rose-50 text-rose-700 border-rose-200';
                 txt = it.operation ? escapeHtml(it.operation) : formatMoney(it.amount);
-                subHtml = `<div class="text-[8px] font-bold text-slate-600 leading-tight mt-0.5">${escapeHtml(it.type || 'NORMAL')}</div>${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
-                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}','${currentExerciseYear}|${escapeHtml(c.rfc)}|${m}|${ob.key}')`;
+                subHtml = `${typeSub}${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
+                clickJs = `openAcuseViewer('${escapeHtml(it.operation || '')}','${escapeHtml(recKey)}')`;
               } else if (it.status === 'FILED') {
                 cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                 txt = it.operation ? escapeHtml(it.operation) : '✔';
-                subHtml = `<div class="text-[8px] font-bold text-slate-600 leading-tight mt-0.5">${escapeHtml(it.type || 'NORMAL')}</div>${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
-                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}','${currentExerciseYear}|${escapeHtml(c.rfc)}|${m}|${ob.key}')`;
+                subHtml = `${typeSub}${it.filedAt ? `<div class="text-[8px] text-slate-500 leading-tight">${escapeHtml(it.filedAt)}</div>` : ''}`;
+                clickJs = `openAcuseViewer('${escapeHtml(it.operation || '')}','${escapeHtml(recKey)}')`;
               }
               return `<td onclick="${clickJs}" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 px-1 text-[10px] font-extrabold truncate" title="${escapeHtml(txt)}">${txt}${subHtml}</div></td>`;
             }).join('')}
@@ -1558,22 +1598,35 @@
 
           // Detecta obligación automáticamente leyendo el contenido del archivo
           let obKey = forcedObKey || 'sat';
-          const isSua = /SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|CEDULA\s+DE\s+DETERMINACION/.test(upper);
-          const isIsn = /IMPUESTO\s+SOBRE\s+N[ÓO]MINAS|SOBRE\s+NOMINAS|FORMATO\s+M[ÚU]LTIPLE\s+DE\s+PAGO\s+A\s+LA\s+TESORER[ÍI]A|TRABAJADORES\s+GRAVADOS|REMUNERACIONES\s+GRAVADAS/.test(upper);
-          if (!forcedObKey) {
-            if (isSua) obKey = 'imss';
-            else if (isIsn) obKey = 'isn';
-            else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
-            else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
-            else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
-          }
+          const isSua = /INSTITUTO\s+MEXICANO\s+DEL\s+SEGURO\s+SOCIAL|SISTEMA\s+[ÚU]NICO\s+DE\s+AUTODETERMINACI[ÓO]N|RESUMEN\s+DE\s+LIQUIDACI[ÓO]N|FORMATO\s+PARA\s+PAGO\s+DE\s+CUOTAS|SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|CEDULA\s+DE\s+DETERMINACION/.test(upper);
+          const isIsn = /IMPUESTO\s+SOBRE\s+N[ÓO]MINAS|SOBRE\s+NOMINAS|FORMATO\s+M[ÚU]LTIPLE\s+DE\s+PAGO\s+A\s+LA\s+TESORER[ÍI]A|TRABAJADORES\s+GRAVADOS|REMUNERACIONES\s+GRAVADAS|FINANZAS\.CDMX/.test(upper);
+          const isDiot = /DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper);
+          const isCont = /BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper);
+          const isResico = /ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper);
+
+          // Prioriza siempre el contenido real del documento sobre el botón donde se subió
+          if (isSua) obKey = 'imss';
+          else if (isIsn) obKey = 'isn';
+          else if (isDiot) obKey = 'diot';
+          else if (isCont) obKey = 'cont';
+          else if (isResico) obKey = 'retprof';
+          else if (forcedObKey) obKey = forcedObKey;
 
           let period = activePeriod;
           let year = currentExerciseYear;
           const perNumMatch = upper.match(/PERIODO[:\s]*(20\d{2})(0[1-9]|1[0-2])\b/);
+          const suaMmYyyyMatch = upper.match(/\b(0[1-9]|1[0-2])-(20\d{2})\b/);
+          const mesProcesoMatch = upper.match(/MES\s+DE\s+PROCESO[:\s]*(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)[-\s]+(20\d{2})/);
           if (perNumMatch) {
             year = perNumMatch[1];
             period = perNumMatch[2];
+          } else if (mesProcesoMatch) {
+            const foundMonth = MONTH_KEYS.find(m => MONTHS_ES[m].toUpperCase() === mesProcesoMatch[1]);
+            if (foundMonth) period = foundMonth;
+            year = mesProcesoMatch[2];
+          } else if (suaMmYyyyMatch && obKey === 'imss') {
+            period = suaMmYyyyMatch[1];
+            year = suaMmYyyyMatch[2];
           } else {
             const perDeclMatch = upper.match(/PER[ÍI]ODO\s+(?:DE\s+LA\s+DECLARACI[ÓO]N)?[:\s]*(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)/);
             if (perDeclMatch) {
@@ -1586,7 +1639,12 @@
           if (!availableYears.includes(year)) availableYears.push(year);
 
           const filedMatch = upper.match(/FECHA\s+(?:Y\s+HORA\s+)?DE\s+PRESENTACI[ÓO]N[:\s]*(\d{2}\/\d{2}\/\d{4})/);
-          const filedAt = filedMatch ? filedMatch[1] : '';
+          let filedAt = filedMatch ? filedMatch[1] : '';
+          if (!filedAt && obKey === 'imss') {
+            const abbrMonths = { ENE:'01', FEB:'02', MAR:'03', ABR:'04', MAY:'05', JUN:'06', JUL:'07', AGO:'08', SEP:'09', OCT:'10', NOV:'11', DIC:'12' };
+            const suaDateMatch = upper.match(/FECHA[:\s]*(\d{2})\/(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)\.?\/(20\d{2})/);
+            if (suaDateMatch) filedAt = `${suaDateMatch[1]}/${abbrMonths[suaDateMatch[2]]}/${suaDateMatch[3]}`;
+          }
 
           let op = '';
           let amount = 0;
@@ -1595,7 +1653,8 @@
 
           if (obKey === 'imss') {
             const suaFolio =
-              upper.match(/FOLIO\s+SUA[\s\S]{0,60}?([0-9]{4,14})/) ||
+              upper.match(/FOLIO\s+SUA[\s:]*([0-9]{5,10})\b/) ||
+              upper.match(/FOLIO\s+SUA[\s\S]{0,160}?\b([0-9]{5,10})\b/) ||
               upper.match(/CLAVE\s+DE\s+RECEPCI[ÓO]N[^0-9]*([0-9]{6,14})/) ||
               upper.match(/FOLIO[\s:\-#]*([0-9]{5,14})/);
             op = suaFolio ? suaFolio[1] : '';
@@ -1645,8 +1704,9 @@
             const vigMatch = upper.match(/VIGENTE\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = vigMatch ? `${vigMatch[3]}-${vigMatch[2]}-${vigMatch[1]}` : '';
           }
-
-          const isComp = /COMPLEMENTARIA/.test(upper);
+          const isComp = (obKey === 'imss' || obKey === 'isn')
+            ? false
+            : /COMPLEMENTARIA/.test(upper);
           const rec = ensureRecord(matchedComp.rfc, period, year);
           const cur = rec[obKey];
           const recKey = `${year}|${matchedComp.rfc}|${period}|${obKey}`;
