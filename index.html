@@ -124,11 +124,16 @@
     <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
         <div>
-          <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Año / Ejercicio</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Año / Ejercicio</label>
+            <button type="button" onclick="addExerciseYear()" class="text-[10px] font-extrabold text-ctc-800 hover:underline whitespace-nowrap">+ Año</button>
+          </div>
           <select id="filter-year" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
+            <option value="2024">2024</option>
             <option value="2025">2025</option>
             <option value="2026" selected>2026</option>
             <option value="2027">2027</option>
+            <option value="2028">2028</option>
           </select>
         </div>
         <div>
@@ -140,7 +145,7 @@
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Empresas</label>
-          <select id="filter-company" onchange="onFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
+          <select id="filter-company" onchange="renderAll()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"></select>
         </div>
         <div>
           <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Tipo de Empresa</label>
@@ -549,6 +554,7 @@
     let companies = [];
     let records = {};
     let currentExerciseYear = '2026';
+    let availableYears = ['2024', '2025', '2026', '2027', '2028'];
     let activePeriod = '03';
     let activeObligationFilter = '';
     let activeMatrixView = 'GENERAL';
@@ -578,21 +584,50 @@
       el._timer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
+    function getCompanyTypeBadge(type) {
+      const t = type || 'Interna';
+      if (t === 'Externa') return '<span class="inline-flex items-center text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded-md">Externa</span>';
+      if (t === 'Fisica') return '<span class="inline-flex items-center text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md">Física</span>';
+      return '<span class="inline-flex items-center text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-md">Interna</span>';
+    }
+
     function createEmptyObligation() {
       return {
-        folio: '', filedAt: '', declarationType: 'NORMAL', amount: 0,
-        captureLine: '', dueDate: '', paid: false, paidDate: '',
-        notObligated: false, concepts: [], history: []
+        folio: '',
+        filedAt: '',
+        declarationType: 'NORMAL',
+        amount: 0,
+        captureLine: '',
+        paid: false,
+        paidDate: '',
+        notObligated: false,
+        concepts: [],
+        history: []
       };
     }
 
     function ensureRecord(rfc, period) {
-      const k = `${currentExerciseYear}_${period}_${rfc}`;
-      if (!records[k]) records[k] = {};
+      const p = String(period || activePeriod).padStart(2, '0');
+      const key = `${currentExerciseYear}_${p}_${normRfc(rfc)}`;
+      if (!records[key]) {
+        records[key] = {};
+      }
       OBLIGATIONS.forEach(ob => {
-        if (!records[k][ob.key]) records[k][ob.key] = createEmptyObligation();
+        if (!records[key][ob.key]) {
+          records[key][ob.key] = createEmptyObligation();
+        }
       });
-      return records[k];
+      return records[key];
+    }
+
+    function getEffectiveCompanyMeta(c, period) {
+      const rec = ensureRecord(c.rfc, period || activePeriod);
+      const m = rec._meta || {};
+      return {
+        manager: m.manager !== undefined ? m.manager : (c.manager || ''),
+        owner: m.owner !== undefined ? m.owner : (c.owner || ''),
+        type: m.type !== undefined ? m.type : (c.type || 'Interna')
+      };
     }
 
     function isObligationCompleted(it) {
@@ -610,7 +645,7 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          companies, records, currentExerciseYear, activePeriod
+          companies, records, currentExerciseYear, availableYears, activePeriod
         }));
       } catch (e) {
         console.error('Error guardando estado:', e);
@@ -626,6 +661,7 @@
           if (Array.isArray(parsedHash.companies)) companies = parsedHash.companies;
           if (parsedHash.records) records = parsedHash.records;
           if (parsedHash.currentExerciseYear) currentExerciseYear = parsedHash.currentExerciseYear;
+          if (Array.isArray(parsedHash.availableYears) && parsedHash.availableYears.length) availableYears = parsedHash.availableYears;
           if (parsedHash.activePeriod) activePeriod = parsedHash.activePeriod;
           saveState();
           return;
@@ -636,6 +672,7 @@
           if (Array.isArray(parsed.companies)) companies = parsed.companies;
           if (parsed.records) records = parsed.records;
           if (parsed.currentExerciseYear) currentExerciseYear = parsed.currentExerciseYear;
+          if (Array.isArray(parsed.availableYears) && parsed.availableYears.length) availableYears = parsed.availableYears;
           if (parsed.activePeriod) activePeriod = parsed.activePeriod;
         }
       } catch (e) {
@@ -645,6 +682,20 @@
         companies = DEFAULT_COMPANIES.map(c => ({ ...c }));
         saveState();
       }
+    }
+
+    function addExerciseYear() {
+      const last = Math.max(...availableYears.map(y => Number(y) || 2026));
+      const next = String(last + 1);
+      if (!availableYears.includes(next)) {
+        availableYears.push(next);
+        availableYears.sort();
+      }
+      currentExerciseYear = next;
+      saveState();
+      populateFilters();
+      renderAll();
+      showToast(`Ejercicio ${next} agregado`);
     }
 
     function shareDataLink() {
@@ -832,20 +883,40 @@
 
     /* RENDERIZADO DE FILTROS Y TARJETAS */
     function populateFilters() {
+      if (!availableYears.includes(currentExerciseYear)) {
+        availableYears.push(currentExerciseYear);
+        availableYears.sort();
+      }
+      const ySel = document.getElementById('filter-year');
+      ySel.innerHTML = availableYears.map(y => `<option value="${y}" ${y === currentExerciseYear ? 'selected' : ''}>${y}</option>`).join('');
+
       const pSel = document.getElementById('filter-period');
       pSel.innerHTML = MONTH_KEYS.map(k => `<option value="${k}" ${k === activePeriod ? 'selected' : ''}>${MONTHS_ES[k]} ${currentExerciseYear}</option>`).join('');
 
+      const tVal = document.getElementById('filter-type').value || 'ALL';
+      const mVal = document.getElementById('filter-manager').value || 'ALL';
+      const oVal = document.getElementById('filter-owner').value || 'ALL';
+
+      const matchingForDropdown = companies.filter(c => {
+        const meta = getEffectiveCompanyMeta(c, activePeriod);
+        if (tVal !== 'ALL' && meta.type !== tVal) return false;
+        if (mVal !== 'ALL' && meta.manager !== mVal) return false;
+        if (oVal !== 'ALL' && meta.owner !== oVal) return false;
+        return true;
+      });
+
       const cSel = document.getElementById('filter-company');
       const curC = cSel.value || 'ALL';
-      cSel.innerHTML = `<option value="ALL">Todas las Empresas (${companies.length})</option>` +
-        companies.map(c => `<option value="${escapeHtml(c.rfc)}" ${c.rfc === curC ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.rfc)})</option>`).join('');
+      const validCurC = matchingForDropdown.some(c => c.rfc === curC) ? curC : 'ALL';
+      cSel.innerHTML = `<option value="ALL">Todas las Empresas (${matchingForDropdown.length})</option>` +
+        matchingForDropdown.map(c => `<option value="${escapeHtml(c.rfc)}" ${c.rfc === validCurC ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.rfc)})</option>`).join('');
 
-      const managers = [...new Set(companies.map(c => c.manager).filter(Boolean))];
+      const managers = [...new Set(companies.flatMap(c => [c.manager, getEffectiveCompanyMeta(c, activePeriod).manager]).filter(Boolean))];
       const mSel = document.getElementById('filter-manager');
       const curM = mSel.value || 'ALL';
       mSel.innerHTML = `<option value="ALL">Todos los Gerentes</option>` + managers.map(m => `<option value="${escapeHtml(m)}" ${m === curM ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
 
-      const owners = [...new Set(companies.map(c => c.owner).filter(Boolean))];
+      const owners = [...new Set(companies.flatMap(c => [c.owner, getEffectiveCompanyMeta(c, activePeriod).owner]).filter(Boolean))];
       const oSel = document.getElementById('filter-owner');
       const curO = oSel.value || 'ALL';
       oSel.innerHTML = `<option value="ALL">Todos los Encargados</option>` + owners.map(o => `<option value="${escapeHtml(o)}" ${o === curO ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
@@ -855,6 +926,7 @@
       currentExerciseYear = document.getElementById('filter-year').value;
       activePeriod = document.getElementById('filter-period').value;
       document.getElementById('header-year-badge').textContent = `Ejercicio ${currentExerciseYear}`;
+      populateFilters();
       saveState();
       renderAll();
     }
@@ -886,12 +958,12 @@
       const qVal = (document.getElementById('filter-search').value || '').trim().toLowerCase();
 
       return companies.filter(c => {
+        const meta = getEffectiveCompanyMeta(c, activePeriod);
         if (cVal !== 'ALL' && c.rfc !== cVal) return false;
-        if (tVal !== 'ALL' && (c.type || 'Interna') !== tVal) return false;
-        if (mVal !== 'ALL' && (c.manager || '') !== mVal) return false;
-        if (oVal !== 'ALL' && (c.owner || '') !== oVal) return false;
-        if (qVal && !(`${c.rfc} ${c.name} ${c.manager || ''} ${c.owner || ''}`.toLowerCase().includes(qVal))) return false;
-
+        if (tVal !== 'ALL' && meta.type !== tVal) return false;
+        if (mVal !== 'ALL' && meta.manager !== mVal) return false;
+        if (oVal !== 'ALL' && meta.owner !== oVal) return false;
+        if (qVal && !(`${c.rfc} ${c.name} ${meta.manager} ${meta.owner} ${meta.type}`.toLowerCase().includes(qVal))) return false;
         if (sVal !== 'ALL') {
           const rec = ensureRecord(c.rfc, activePeriod);
           const obs = activeObligationFilter ? OBLIGATIONS.filter(o => o.key === activeObligationFilter) : OBLIGATIONS;
@@ -1015,6 +1087,7 @@
 
       tbody.innerHTML = list.map(c => {
         const rec = ensureRecord(c.rfc, activePeriod);
+        const meta = getEffectiveCompanyMeta(c, activePeriod);
         const mNext = activePeriod === '12' ? '01' : String(Number(activePeriod) + 1).padStart(2, '0');
         const yNext = activePeriod === '12' ? String(Number(currentExerciseYear) + 1) : currentExerciseYear;
         const dueTxt = `${String(c.dueDay || 17).padStart(2, '0')}/${mNext}/${yNext}`;
@@ -1075,11 +1148,16 @@
                 <div class="text-xs font-extrabold text-slate-900 group-hover:text-ctc-800 group-hover:underline">${escapeHtml(c.rfc)}</div>
                 <div class="text-xs font-semibold text-slate-700 group-hover:text-ctc-800">${escapeHtml(c.name)}</div>
               </button>
-              <button type="button" onclick="removeCompany('${escapeHtml(c.rfc)}')" class="mt-1.5 inline-flex items-center text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md">Quitar de aquí</button>
+              <div class="mt-1.5 flex items-center flex-wrap gap-1.5">
+                ${getCompanyTypeBadge(meta.type)}
+                <button type="button" onclick="removeCompany('${escapeHtml(c.rfc)}')" class="inline-flex items-center text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md">Quitar de aquí</button>
+              </div>
             </td>
             <td class="px-3 py-3 align-top text-xs">
-              <div><span class="text-slate-400">Ger:</span> <b>${escapeHtml(c.manager || '—')}</b></div>
-              <div><span class="text-slate-400">Enc:</span> <b>${escapeHtml(c.owner || '—')}</b></div>
+              <button type="button" onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="text-left hover:underline" title="Clic para editar gerente/encargado de este mes">
+                <div><span class="text-slate-400">Ger:</span> <b>${escapeHtml(meta.manager || '—')}</b></div>
+                <div><span class="text-slate-400">Enc:</span> <b>${escapeHtml(meta.owner || '—')}</b></div>
+              </button>
             </td>
             <td class="px-3 py-3 align-top">
               <div class="text-xs font-extrabold text-slate-800">${dueTxt}</div>
@@ -1104,8 +1182,39 @@
       activeDetailPeriod = period;
       const cmp = companies.find(c => c.rfc === rfc);
       const rec = ensureRecord(rfc, period);
+      const meta = getEffectiveCompanyMeta(cmp || { rfc, type: 'Interna', manager: '', owner: '' }, period);
       document.getElementById('detail-modal-title').textContent = `${cmp ? cmp.name : rfc} (${rfc})`;
       document.getElementById('detail-modal-subtitle').textContent = `Periodo: ${MONTHS_ES[period]} ${currentExerciseYear} — Checklist de impuestos, folios, importes y estatus`;
+
+      const metaEditorStrip = `
+        <div class="rounded-2xl border border-indigo-200 bg-white p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">
+              Tipo de empresa y responsables — ${MONTHS_ES[period]} ${currentExerciseYear}
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+              <input type="checkbox" id="d-meta-apply-global" /> Aplicar también como base para otros meses
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tipo de Empresa</label>
+              <select id="d-meta-type" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 font-semibold">
+                <option value="Interna" ${meta.type === 'Interna' ? 'selected' : ''}>Interna</option>
+                <option value="Externa" ${meta.type === 'Externa' ? 'selected' : ''}>Externa</option>
+                <option value="Fisica" ${meta.type === 'Fisica' ? 'selected' : ''}>Física</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Gerente (${MONTHS_ES[period]})</label>
+              <input id="d-meta-manager" type="text" value="${escapeHtml(meta.manager)}" placeholder="Ej. CARLOS" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 uppercase font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Encargado (${MONTHS_ES[period]})</label>
+              <input id="d-meta-owner" type="text" value="${escapeHtml(meta.owner)}" placeholder="Ej. ANDREA" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 uppercase font-semibold" />
+            </div>
+          </div>
+        </div>`;
 
       const allDetectedConcepts = new Set();
       OBLIGATIONS.forEach(ob => {
@@ -1218,7 +1327,7 @@
           </div>`;
       }).join('');
 
-      document.getElementById('detail-obligations-container').innerHTML = conceptsStrip + summaryStrip + formsHtml;
+      document.getElementById('detail-obligations-container').innerHTML = metaEditorStrip + conceptsStrip + summaryStrip + formsHtml;
       document.getElementById('detail-modal').classList.remove('hidden');
       document.getElementById('detail-modal').classList.add('flex');
     }
@@ -1241,6 +1350,19 @@
 
     function saveDetailModal() {
       const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
+      const cmp = companies.find(c => c.rfc === activeDetailRfc);
+      const newType = document.getElementById('d-meta-type')?.value || 'Interna';
+      const newManager = (document.getElementById('d-meta-manager')?.value || '').trim().toUpperCase();
+      const newOwner = (document.getElementById('d-meta-owner')?.value || '').trim().toUpperCase();
+      const applyGlobal = Boolean(document.getElementById('d-meta-apply-global')?.checked);
+
+      rec._meta = { type: newType, manager: newManager, owner: newOwner };
+      if (applyGlobal && cmp) {
+        cmp.type = newType;
+        cmp.manager = newManager;
+        cmp.owner = newOwner;
+      }
+
       OBLIGATIONS.forEach(ob => {
         const it = rec[ob.key] || createEmptyObligation();
         it.notObligated = document.getElementById(`d-na-${ob.key}`).checked;
@@ -1255,6 +1377,7 @@
       });
       saveState();
       closeDetailModal();
+      populateFilters();
       renderAll();
       showToast('Cambios guardados');
     }
