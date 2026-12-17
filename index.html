@@ -472,7 +472,7 @@
   </div>
 
   <!-- Botón flotante de Calendario de Pagos -->
-  <div class="fixed bottom-16 right-4 z-[9995] flex flex-col items-end gap-2 pointer-events-none">
+  <div id="ctc-floating-pay-widget" class="fixed bottom-16 right-4 z-[9995] flex flex-col items-end gap-2 pointer-events-none">
     <div id="floating-payment-popover" class="hidden pointer-events-auto w-80 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
       <div class="bg-ctc-800 text-white px-4 py-3 flex items-center justify-between">
         <div>
@@ -492,11 +492,6 @@
       <span class="w-7 h-7 rounded-full bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center">$</span>
       <span class="text-xs font-extrabold tracking-wide">Pagos</span>
     </button>
-  </div>
-        <button type="button" onclick="togglePaymentPopover(false)" class="text-white/80 hover:text-white font-bold text-sm cursor-pointer">✕</button>
-      </div>
-      <div id="floating-payment-body" class="p-3.5 space-y-3 text-xs max-h-80 overflow-y-auto custom-scroll"></div>
-    </div>
   </div>
 
   <!-- Modal: Alta / Edición de Empresa y lectura de CSF -->
@@ -621,6 +616,8 @@
       diciembre: '12', dic: '12', december: '12'
     };
 
+    const STORAGE_KEY = 'CTC_CONTROL_OBLIGACIONES_STATE_V1';
+
     let currentExerciseYear = '2026';
     let selectedPeriod = '11';
     let selectedCompanyRfc = 'ALL';
@@ -730,6 +727,43 @@
 
     let records = {};
     let recordsByYear = { '2026': records };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          currentExerciseYear,
+          selectedPeriod,
+          companies,
+          recordsByYear
+        }));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.companies) && parsed.companies.length) {
+          companies = parsed.companies;
+        }
+        if (parsed.recordsByYear && typeof parsed.recordsByYear === 'object') {
+          recordsByYear = parsed.recordsByYear;
+        }
+        if (parsed.currentExerciseYear) {
+          currentExerciseYear = String(parsed.currentExerciseYear);
+        }
+        if (parsed.selectedPeriod) {
+          selectedPeriod = parsed.selectedPeriod;
+        }
+        if (!recordsByYear[currentExerciseYear]) recordsByYear[currentExerciseYear] = {};
+        records = recordsByYear[currentExerciseYear];
+      } catch (e) {
+        console.warn('No se pudo cargar estado guardado:', e);
+      }
+    }
 
     function switchYearStore(year) {
       const y = String(year || '2026');
@@ -984,7 +1018,7 @@
       activeObligationFilter = obKey;
       triggerDirectObligationUpload(obKey, event);
       const stSel = document.getElementById('status-filter-select');
-      if (stSel) stSel.value = `MISSING_${obKey.toUpperCase()}`;
+      if (stSel) stSel.value = 'ALL';
       renderAll();
     }
 
@@ -1319,7 +1353,7 @@
       if (!list.length) {
         wrapper.innerHTML = `
           <div class="p-8 text-center text-xs text-slate-500">
-            Agrega una empresa con "+ Nueva Empresa / CSF" o sube acuses PDF/XML para comenzar.
+            No hay registros que coincidan con el filtro actual. Cambia <b>"Semáforo / Faltante"</b> a <b>"Todos los registros"</b> o agrega una empresa.
           </div>
         `;
         return;
@@ -1436,11 +1470,15 @@
                 if (completedMonths === periodsToEval.length && !pendingPay) {
                   const statusTxt = ob.hasPayment ? 'Pagado' : 'Presentada';
                   const folioSub = item?.folio ? `<div class="text-[10px] text-emerald-700 truncate max-w-[110px] mx-auto">${escapeHtml(item.folio)}</div>` : '';
+                  const payDateNice = (ob.hasPayment && item?.paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(item.paymentDate))
+                    ? `<div class="text-[10px] font-semibold text-emerald-800 mt-0.5">Pagó: ${item.paymentDate.split('-').reverse().join('/')}</div>`
+                    : '';
                   return `
                     <td class="py-2.5 px-2 text-center">
                       <button type="button" onclick="openAcuseViewer('${c.rfc}', '${activePeriodForModal}', '${ob.key}')" title="Clic para abrir el acuse" class="w-full px-2.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold cursor-pointer">
                         <div>✔ ${statusTxt}</div>
                         ${folioSub}
+                        ${payDateNice}
                       </button>
                     </td>
                   `;
@@ -1504,6 +1542,7 @@
       renderCaptureDueGroups();
       renderPaymentSchedulePopover(boardList);
       renderBoard();
+      saveState();
     }
 
     function openDetailModal(rfc, period) {
@@ -1546,7 +1585,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">FECHA DE PAGO BANCARIO</label>
-              <input id="ob-${ob.key}-paydate" type="date" value="${escapeHtml(it.paymentDate || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
+              <input id="ob-${ob.key}-paydate" type="date" value="${escapeHtml(it.paymentDate || '')}" oninput="syncPaidFromPaymentDate('${ob.key}')" onchange="syncPaidFromPaymentDate('${ob.key}')" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
             </div>
             <div class="flex items-end">
               <button type="button" onclick="clearSingleObligation('${ob.key}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">
@@ -1630,15 +1669,11 @@
       showToast('Obligación limpiada');
     }
 
-    function deleteCurrentPeriodRecords() {
-      if (!activeDetailRfc || !activeDetailPeriod) return;
-      if (records[activeDetailPeriod] && records[activeDetailPeriod][activeDetailRfc]) {
-        delete records[activeDetailPeriod][activeDetailRfc];
-      }
-      ensureRecord(activeDetailRfc, activeDetailPeriod);
-      closeDetailModal();
-      renderAll();
-      showToast('Registros del periodo eliminados');
+    function syncPaidFromPaymentDate(obKey) {
+      const payInput = document.getElementById(`ob-${obKey}-paydate`);
+      const paidChk = document.getElementById(`ob-${obKey}-paid`);
+      if (!payInput || !paidChk) return;
+      paidChk.checked = Boolean(payInput.value && payInput.value.trim());
     }
 
     function saveDetailModal(event) {
@@ -1658,8 +1693,9 @@
           const amount = Number(document.getElementById(`ob-${ob.key}-amount`)?.value || 0);
           const captureLine = (document.getElementById(`ob-${ob.key}-line`)?.value || '').trim();
           const dueDate = document.getElementById(`ob-${ob.key}-due`)?.value || '';
-          const paymentDate = document.getElementById(`ob-${ob.key}-paydate`)?.value || '';
+          const paymentDate = (document.getElementById(`ob-${ob.key}-paydate`)?.value || '').trim();
           const paid = Boolean(document.getElementById(`ob-${ob.key}-paid`)?.checked);
+          const resolvedPaid = amount <= 0 ? true : (paymentDate ? true : paid);
 
           rec[ob.key] = {
             ...prev,
@@ -1671,7 +1707,7 @@
             captureLine,
             dueDate,
             paymentDate,
-            paid: amount <= 0 ? true : paid,
+            paid: resolvedPaid,
             notObligated
           };
         } else {
@@ -2223,7 +2259,6 @@
 
     async function downloadStyledWorkbook({ sheetName, bannerTitle, headers, rows, fileName }) {
       if (!window.ExcelJS) {
-        // Respaldo con SheetJS si ExcelJS no estuviera disponible
         if (!window.XLSX) return;
         const data = rows.map(r => {
           const obj = {};
@@ -2240,7 +2275,6 @@
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet(sheetName);
 
-      // Espacio superior para el logo y el recuadro morado de título
       ws.getRow(1).height = 24;
       ws.getRow(2).height = 24;
       ws.getRow(3).height = 24;
@@ -2256,7 +2290,6 @@
         });
       }
 
-      // Banda morada de título (similar a la captura "DIOT 2026")
       const lastCol = Math.max(headers.length, 4);
       const startTitleCol = Math.min(4, lastCol);
       ws.mergeCells(1, startTitleCol, 3, lastCol);
@@ -2272,7 +2305,6 @@
         right: { style: 'thin', color: { argb: 'FF530553' } }
       };
 
-      // Encabezados de tabla en fila 6
       const headerRow = ws.getRow(6);
       headerRow.values = headers;
       headerRow.height = 22;
@@ -2289,7 +2321,6 @@
         };
       });
 
-      // Filas de datos con bandas suaves
       rows.forEach((r, rIdx) => {
         const row = ws.getRow(7 + rIdx);
         row.values = r;
@@ -2309,7 +2340,6 @@
         });
       });
 
-      // Ajuste de anchos de columna
       headers.forEach((h, i) => {
         let maxLen = String(h).length;
         rows.forEach(r => {
@@ -2624,7 +2654,6 @@
         dl.download = entry.name || `Acuse_${rfc}_${period}.pdf`;
         dl.classList.remove('hidden');
         if ((entry.type || '').includes('pdf') || /\.pdf$/i.test(entry.name || '')) {
-          // Renderizar PDF con PDF.js en <canvas> para evitar el bloqueo de Chrome en <iframe>
           if (window.pdfjsLib) {
             try {
               const buf = await entry.blob.arrayBuffer();
@@ -2677,6 +2706,7 @@
           if (rec.folio) await window.ctcSaveAcuseBlob(`FOLIO::${rec.folio}`, file);
         }
         e.target.value = '';
+        saveState();
         openAcuseViewer(ctx.rfc, ctx.period, ctx.obKey);
       };
     })();
@@ -2692,6 +2722,9 @@
 
     // Inicialización y barras horizontales sincronizadas
     window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      const ySel = document.getElementById('exercise-year-select');
+      if (ySel) ySel.value = currentExerciseYear;
       populatePeriodSelect();
       renderAll();
 
