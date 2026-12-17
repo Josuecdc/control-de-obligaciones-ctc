@@ -307,8 +307,14 @@
       </div>
       <div id="viewer-body" class="p-4 overflow-y-auto flex-1 bg-slate-50 min-h-[320px] flex items-center justify-center"></div>
       <div class="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-        <a id="viewer-download-btn" download class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Descargar Acuse</a>
-        <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold ml-auto">Cerrar</button>
+        <label class="px-4 py-2 rounded-xl bg-ctc-50 hover:bg-ctc-100 border border-ctc-200 text-ctc-900 text-xs font-bold cursor-pointer">
+          📎 Adjuntar / Reemplazar PDF o XML
+          <input type="file" id="viewer-attach-input" accept=".pdf,.xml,application/pdf,text/xml" class="hidden" onchange="handleViewerAttachFile(event)" />
+        </label>
+        <div class="flex items-center gap-2 ml-auto">
+          <a id="viewer-download-btn" download class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Descargar Acuse</a>
+          <button type="button" onclick="closeAcuseViewer()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cerrar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1427,6 +1433,32 @@
     }
 
     /* VISOR DE ACUSES */
+    function findRecordInfoByOp(op) {
+      for (const [key, rec] of Object.entries(records || {})) {
+        for (const ob of OBLIGATIONS) {
+          const it = rec && rec[ob.key];
+          if (it && String(it.folio || '').trim() === String(op).trim()) {
+            const parts = key.split('_');
+            const yr = parts[0] || currentExerciseYear;
+            const mo = parts[1] || activePeriod;
+            const rfcKey = parts.slice(2).join('_');
+            const cmp = companies.find(c => normRfc(c.rfc) === rfcKey);
+            return { cmp, ob, it, year: yr, period: mo };
+          }
+        }
+      }
+      return null;
+    }
+
+    async function handleViewerAttachFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !currentViewerOp) return;
+      await saveAcuseBlob(currentViewerOp, file);
+      e.target.value = '';
+      showToast('Acuse vinculado a la operación ' + currentViewerOp);
+      openAcuseViewer(currentViewerOp);
+    }
+
     async function openAcuseViewer(op) {
       currentViewerOp = op;
       document.getElementById('viewer-title').textContent = `Operación: ${op}`;
@@ -1439,7 +1471,28 @@
 
       const record = await getAcuseBlob(op);
       if (!record || !record.blob) {
-        body.innerHTML = `<div class="text-center max-w-sm p-4 text-xs text-slate-600"><div class="text-3xl mb-2">📄</div><div class="font-extrabold text-slate-900 mb-1">Operación ${escapeHtml(op)}</div>Este folio aún no tiene su PDF/XML guardado en este navegador.</div>`;
+        const info = findRecordInfoByOp(op);
+        const summaryCard = info ? `
+          <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-4 text-left space-y-2 shadow-sm mb-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-slate-900">${escapeHtml(info.cmp ? info.cmp.name : 'Contribuyente')}</div>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${info.it.declarationType === 'COMPLEMENTARIA' ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}">${escapeHtml(info.it.declarationType || 'NORMAL')}</span>
+            </div>
+            <div class="text-[11px] text-slate-600"><b>Obligación:</b> ${escapeHtml(info.ob.label)} (${escapeHtml(MONTHS_ES[info.period] || info.period)} ${escapeHtml(info.year)})</div>
+            <div class="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-100">
+              <div><span class="text-slate-400">Importe:</span> <b class="text-slate-900">${formatMoney(info.it.amount)}</b></div>
+              <div><span class="text-slate-400">Presentación:</span> <b>${escapeHtml(info.it.filedAt || '—')}</b></div>
+              <div class="col-span-2"><span class="text-slate-400">Línea de captura:</span> <b class="font-mono">${escapeHtml(info.it.captureLine || '—')}</b></div>
+              <div class="col-span-2"><span class="text-slate-400">Estatus pago:</span> <b>${info.it.paid ? ('✔ Pagado' + (info.it.paidDate ? ' (' + escapeHtml(info.it.paidDate) + ')' : '')) : (Number(info.it.amount) > 0 ? '$ Falta Pago' : '✔ Sin pago / En ceros')}</b></div>
+              ${(info.it.concepts && info.it.concepts.length) ? `<div class="col-span-2"><span class="text-slate-400">Conceptos:</span> <b>${escapeHtml(info.it.concepts.join(', '))}</b></div>` : ''}
+            </div>
+          </div>` : '';
+        body.innerHTML = `<div class="flex flex-col items-center text-center max-w-md p-4 text-xs text-slate-600">
+          ${summaryCard}
+          <div class="text-2xl mb-1">📄</div>
+          <div class="font-extrabold text-slate-900 mb-1">PDF/XML no incluido en el link</div>
+          <p>Los archivos PDF/XML se guardan localmente en cada navegador. Puedes ver arriba el resumen completo de la operación o usar el botón <b>📎 Adjuntar / Reemplazar PDF o XML</b> de abajo para cargarlo aquí.</p>
+        </div>`;
         return;
       }
 
@@ -1449,7 +1502,34 @@
       dl.classList.remove('hidden');
 
       if ((record.type || '').includes('pdf') || /\.pdf$/i.test(record.name || '')) {
-        body.innerHTML = `<iframe src="${url}" class="w-full h-[60vh] border border-slate-300 rounded-xl bg-white"></iframe>`;
+        if (window.pdfjsLib) {
+          body.innerHTML = `<div id="pdf-canvas-container" class="w-full max-h-[65vh] overflow-y-auto space-y-3 p-2 flex flex-col items-center"></div>`;
+          const container = document.getElementById('pdf-canvas-container');
+          try {
+            const arrayBuf = await record.blob.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+              const page = await pdf.getPage(pageNum);
+              const viewport = page.getViewport({ scale: 1.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+              canvas.className = 'w-full max-w-[780px] h-auto rounded-xl border border-slate-300 shadow-sm bg-white';
+              container.appendChild(canvas);
+              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+            }
+          } catch (err) {
+            container.innerHTML = `<div class="text-center p-6 text-xs text-slate-600">
+              <div class="font-extrabold text-slate-900 mb-1">No se pudo previsualizar aquí</div>
+              <p>Usa el botón verde <b>Descargar Acuse</b> de abajo para abrir el PDF en tu equipo.</p>
+            </div>`;
+          }
+        } else {
+          body.innerHTML = `<div class="text-center p-6 text-xs text-slate-600">
+            <div class="font-extrabold text-slate-900 mb-1">PDF listo para descargar</div>
+            <p>Haz clic en el botón verde <b>Descargar Acuse</b> de abajo para abrir el archivo.</p>
+          </div>`;
+        }
       } else {
         const xmlText = await record.blob.text();
         body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] whitespace-pre-wrap">${escapeHtml(xmlText)}</pre>`;
