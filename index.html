@@ -652,14 +652,19 @@
       return rec;
     }
 
-    function getEffectiveCompanyMeta(comp, period) {
+    function getEffectiveCompanyMeta(comp, period = activePeriod) {
       const rec = ensureRecord(comp.rfc, period);
-      const m = rec._meta || {};
+      const override = rec._meta || {};
       return {
-        type: (m.type || comp.type || 'EXTERNA').toUpperCase(),
-        manager: m.manager !== undefined ? m.manager : (comp.manager || ''),
-        incharge: m.incharge !== undefined ? m.incharge : (comp.incharge || '')
+        type: override.type || comp.type || 'EXTERNA',
+        manager: override.manager !== undefined ? override.manager : (comp.manager || ''),
+        incharge: override.incharge !== undefined ? override.incharge : (comp.incharge || '')
       };
+    }
+
+    function isObligationUnpaid(it, hasPayment) {
+      if (!it || !hasPayment || it.notObligated || it.status === 'NA') return false;
+      return Number(it.amount) > 0 && !it.paid;
     }
 
     function isObligationCompleted(it, hasPayment) {
@@ -670,18 +675,11 @@
       return true;
     }
 
-    function isObligationUnpaid(it, hasPayment) {
-      return Boolean(hasPayment && it && !it.notObligated && it.status === 'FILED' && Number(it.amount) > 0 && !it.paid);
-    }
-
-    /* =========================================================================
-       INDEXEDDB PARA ACUSES PDF/XML
-    ========================================================================= */
     function openVault() {
-      return new Promise(resolve => {
+      return new Promise((resolve) => {
         if (!window.indexedDB) return resolve(null);
         const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = e => {
+        req.onupgradeneeded = (e) => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
         };
@@ -689,28 +687,42 @@
         req.onerror = () => resolve(null);
       });
     }
-    async function saveAcuseBlob(op, file) {
+
+    async function saveAcuseBlob(op, file, metaKey = '') {
       const db = await openVault();
-      if (db && op && file) {
+      if (db && file) {
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put({ name: file.name, type: file.type, blob: file, savedAt: Date.now() }, 'OP_' + op);
+        const payload = { name: file.name, type: file.type, blob: file, savedAt: Date.now() };
+        if (op) tx.objectStore(STORE_NAME).put(payload, 'OP_' + op);
+        if (metaKey) tx.objectStore(STORE_NAME).put(payload, 'REC_' + metaKey);
       }
       if (op && file && typeof window.__ctcCloudSaveAcuse === 'function') {
         await window.__ctcCloudSaveAcuse(op, file);
       }
     }
-    async function getAcuseBlob(op) {
+    async function getAcuseBlob(op, metaKey = '') {
       if (op && typeof window.__ctcCloudGetAcuse === 'function') {
         const cloudRec = await window.__ctcCloudGetAcuse(op);
         if (cloudRec && cloudRec.blob) return cloudRec;
       }
       const db = await openVault();
-      if (!db || !op) return null;
+      if (!db) return null;
       return new Promise(resolve => {
         const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get('OP_' + op);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
+        const store = tx.objectStore(STORE_NAME);
+        const tryMeta = () => {
+          if (!metaKey) return resolve(null);
+          const req2 = store.get('REC_' + metaKey);
+          req2.onsuccess = () => resolve(req2.result || null);
+          req2.onerror = () => resolve(null);
+        };
+        if (op) {
+          const req = store.get('OP_' + op);
+          req.onsuccess = () => (req.result ? resolve(req.result) : tryMeta());
+          req.onerror = () => tryMeta();
+        } else {
+          tryMeta();
+        }
       });
     }
 
@@ -1020,9 +1032,10 @@
               </td>
               ${cols.map(ob => {
                 const it = rec[ob.key];
+                const recKey = `${currentExerciseYear}|${c.rfc}|${activePeriod}|${ob.key}`;
                 const opBtn = it.operation
-                  ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">${escapeHtml(it.operation)}</button></div>`
-                  : '';
+                  ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">${escapeHtml(it.operation)}</button></div>`
+                  : (it.status === 'FILED' ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('','${escapeHtml(recKey)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">Ver PDF</button></div>` : '');
                 if (it.notObligated || it.status === 'NA') {
                   return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-bold text-slate-500">No aplica</div></td>`;
                 }
@@ -1178,8 +1191,27 @@
     function toggleConceptManual(cid) {
       const rec = ensureRecord(activeDetailRfc, activeDetailPeriod);
       const cur = rec._conceptManual[cid] || '';
-      rec._conceptManual[cid] = cur === '' ? 'DONE' : cur === 'DONE' ? 'NA' : '';
+      const next = cur === '' ? 'DONE' : cur === 'DONE' ? 'NA' : '';
+      rec._conceptManual[cid] = next;
+
+      // Sincroniza automáticamente el estatus de la tarjeta superior cuando se marca Falta / N/A / Listo
+      const conceptToOb = { sua: 'imss', isn: 'isn', isr_resico: 'retprof', iva_resico: 'retprof' };
+      const obKey = conceptToOb[cid];
+      if (obKey && rec[obKey]) {
+        if (next === 'NA') {
+          rec[obKey].status = 'NA';
+          rec[obKey].notObligated = true;
+        } else if (next === 'DONE') {
+          rec[obKey].status = 'FILED';
+          rec[obKey].notObligated = false;
+        } else {
+          rec[obKey].status = 'PENDING';
+          rec[obKey].notObligated = false;
+        }
+      }
+
       saveState();
+      renderAll();
       openDetailModal(activeDetailRfc, activeDetailPeriod);
     }
     function saveDetailMeta() {
@@ -1319,10 +1351,18 @@
           } else if (obKey === 'isn' || isIsn) {
             const isnFolio = upper.match(/FOLIO[:\s]*(\d{3,12})/);
             op = isnFolio ? isnFolio[1] : '';
-            const isnTotal = upper.match(/TOTAL\s+A\s+PAGAR[\s\S]{0,40}\$?\s*([\d,]+\.\d{2})/);
-            amount = isnTotal ? parseFloat(isnTotal[1].replace(/,/g, '')) : 0;
+            const isnTotal = upper.match(/(?:TOTAL\s+A\s+PAGAR|IMPORTE\s+A\s+PAGAR|MONTO\s+A\s+PAGAR|CANTIDAD\s+A\s+PAGAR)[\s\S]{0,80}\$?\s*([\d,]+\.\d{2})/);
+            if (isnTotal) {
+              amount = parseFloat(isnTotal[1].replace(/,/g, ''));
+            } else {
+              const allAmts = upper.match(/\$\s*([\d,]+\.\d{2})/g);
+              if (allAmts && allAmts.length) {
+                const lastAmt = allAmts[allAmts.length - 1].replace(/[$\s,]/g, '');
+                amount = parseFloat(lastAmt) || 0;
+              }
+            }
             const isnLc = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[\s\S]{0,40}\b([A-Z0-9]{18,22})\b/);
-            captureLine = isnLc ? isnLc[1] : '';
+            captureLine = isnLc && /\d{8,}/.test(isnLc[1]) ? isnLc[1] : '';
             const vigIso = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{4}-\d{2}-\d{2})/);
             const vigDmy = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = vigIso ? vigIso[1] : (vigDmy ? `${vigDmy[3]}-${vigDmy[2]}-${vigDmy[1]}` : '');
@@ -1332,7 +1372,9 @@
             const amtMatch = upper.match(/(?:IMPORTE\s+TOTAL\s*A\s*PAGAR|CANTIDAD\s+A\s+PAGAR|TOTAL\s+A\s+PAGAR)[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
             amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
             const lcMatch = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[:\s]*((?:[A-Z0-9]{4}\s+){3,5}[A-Z0-9]{2,4})/);
-            captureLine = lcMatch ? lcMatch[1].trim() : '';
+            const lcCandidate = lcMatch ? lcMatch[1].trim() : '';
+            // Evita confundir texto espaciado como "C O N T R I B U..." con una línea de captura real
+            captureLine = (lcCandidate && (lcCandidate.match(/\d/g) || []).length >= 8) ? lcCandidate : '';
             const vigMatch = upper.match(/VIGENTE\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = vigMatch ? `${vigMatch[3]}-${vigMatch[2]}-${vigMatch[1]}` : '';
           }
@@ -1340,9 +1382,11 @@
           const isComp = /COMPLEMENTARIA/.test(upper);
           const rec = ensureRecord(matchedComp.rfc, period, year);
           const cur = rec[obKey];
+          const recKey = `${year}|${matchedComp.rfc}|${period}|${obKey}`;
           cur.status = 'FILED';
           cur.type = isComp ? 'COMPLEMENTARIA' : 'NORMAL';
-          if (op) { cur.operation = op; await saveAcuseBlob(op, file); }
+          if (op) cur.operation = op;
+          await saveAcuseBlob(op, file, recKey);
           if (amount > 0) cur.amount = amount;
           if (captureLine) cur.captureLine = captureLine;
           if (dueDate) cur.dueDate = dueDate;
@@ -1358,22 +1402,24 @@
     }
 
     /* =========================================================================
-       VISOR DE ACUSES CON PDF.JS
+       VISOR DE ACUSES PDF / XML
     ========================================================================= */
-    async function openAcuseViewer(op) {
-      currentViewerOp = op;
+    let currentViewerMetaKey = '';
+    async function openAcuseViewer(op, metaKey = '') {
+      currentViewerOp = op || '';
+      currentViewerMetaKey = metaKey || '';
       const modal = document.getElementById('acuse-viewer-modal');
       const title = document.getElementById('acuse-viewer-title');
       const body = document.getElementById('acuse-viewer-body');
       const dl = document.getElementById('acuse-viewer-download');
-      title.textContent = `Operación / Folio: ${op}`;
+      title.textContent = op ? `Operación / Folio: ${op}` : 'Acuse PDF / XML';
       body.innerHTML = '<div class="text-xs text-slate-500 py-8">Cargando acuse...</div>';
       dl.classList.add('hidden');
       modal.classList.remove('hidden');
 
-      const record = await getAcuseBlob(op);
+      const record = await getAcuseBlob(op, metaKey);
       if (!record || !record.blob) {
-        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">Folio / Operación ${escapeHtml(op)}</div><p class="text-xs text-slate-500 max-w-sm">Este folio aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
+        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">${op ? 'Folio / Operación ' + escapeHtml(op) : 'Acuse sin archivo'}</div><p class="text-xs text-slate-500 max-w-sm">Este registro aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
         return;
       }
 
@@ -1405,9 +1451,9 @@
       document.getElementById('acuse-viewer-modal').classList.add('hidden');
     }
     async function attachAcuseToViewer(file) {
-      if (!file || !currentViewerOp) return;
-      await saveAcuseBlob(currentViewerOp, file);
-      openAcuseViewer(currentViewerOp);
+      if (!file || (!currentViewerOp && !currentViewerMetaKey)) return;
+      await saveAcuseBlob(currentViewerOp, file, currentViewerMetaKey);
+      openAcuseViewer(currentViewerOp, currentViewerMetaKey);
       showToast('Acuse vinculado correctamente');
     }
 
