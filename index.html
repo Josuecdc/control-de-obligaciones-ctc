@@ -50,7 +50,6 @@
       background-color: #faf5ff !important;
       box-shadow: 0 0 0 3px rgba(83, 27, 140, 0.14) !important;
     }
-    /* Barra horizontal fija inferior */
     #fixed-hscroll-track::-webkit-scrollbar { height: 12px; }
     #fixed-hscroll-track::-webkit-scrollbar-thumb {
       background: #531b8c;
@@ -81,6 +80,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Control de Obligaciones CTC</h1>
             <span id="header-year-badge" class="px-2 py-0.5 rounded-full bg-ctc-100 text-ctc-900 text-[10px] font-extrabold">Ejercicio 2026</span>
+            <span id="cloud-sync-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-extrabold">☁ Conectando...</span>
           </div>
           <p class="text-[11px] text-slate-500">Control Mensual de Obligaciones SAT, DIOT, Contabilidad Electrónica, IMSS (SUA), ISN &amp; RESICO</p>
         </div>
@@ -201,6 +201,7 @@
           <div class="inline-flex bg-slate-100 rounded-full p-0.5 border border-slate-200">
             <button type="button" id="cl-tab-unpaid" onclick="setCaptureLineTab('UNPAID')" class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-ctc-900 text-white transition">Pendientes de Pago</button>
             <button type="button" id="cl-tab-all" onclick="setCaptureLineTab('ALL')" class="px-3 py-1 rounded-full text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Todas con Línea de Captura</button>
+          </div>
           <button type="button" onclick="exportCaptureLinesExcel()" class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-sm transition">↓ Excel (Líneas y Montos)</button>
           <button type="button" onclick="exportCaptureLinesPdf()" class="px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-sm transition">↓ PDF (Líneas y Montos)</button>
         </div>
@@ -225,7 +226,7 @@
             <div id="cal-sua-isn-dates" class="flex flex-wrap gap-1.5 text-[11px] text-purple-700/80 italic">Sin líneas de captura con fecha en este periodo</div>
             <label class="inline-flex items-center justify-center w-full px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10px] font-bold cursor-pointer transition">
               + Subir SUA / ISN
-              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files, 'imss'); this.value='';" />
+              <input type="file" accept=".pdf,.xml,application/pdf,text/xml" multiple class="hidden" onchange="processAcuseFiles(this.files); this.value='';" />
             </label>
           </div>
           <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
@@ -533,12 +534,12 @@
     ========================================================================= */
     let currentExerciseYear = '2026';
     let availableYears = ['2024', '2025', '2026', '2027', '2028'];
-    let activePeriod = '03';
+    let activePeriod = '11';
     let selectedObCard = '';
     let activeMatrixView = 'GENERAL';
     let activeCaptureLineTab = 'UNPAID';
     let companies = [];
-    let records = {}; // { "2026|RFC|03": { sat: {...}, diot: {...}, ..., _meta: {type, manager, incharge}, _conceptManual: {} } }
+    let records = {};
     let activeDetailRfc = '';
     let activeDetailPeriod = '';
     let currentViewerOp = '';
@@ -575,7 +576,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     /* =========================================================================
@@ -585,6 +586,9 @@
       try {
         const payload = { currentExerciseYear, availableYears, activePeriod, companies, records };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        if (typeof window.__ctcCloudSaveState === 'function') {
+          window.__ctcCloudSaveState(payload);
+        }
       } catch (e) { console.warn('saveState error:', e); }
     }
 
@@ -597,7 +601,7 @@
             records = decoded.records || {};
             currentExerciseYear = decoded.currentExerciseYear || '2026';
             availableYears = decoded.availableYears || ['2024','2025','2026','2027','2028'];
-            activePeriod = decoded.activePeriod || '03';
+            activePeriod = decoded.activePeriod || '11';
             saveState();
             return;
           }
@@ -609,7 +613,7 @@
           records = parsed.records || {};
           currentExerciseYear = parsed.currentExerciseYear || '2026';
           availableYears = Array.isArray(parsed.availableYears) && parsed.availableYears.length ? parsed.availableYears : ['2024','2025','2026','2027','2028'];
-          activePeriod = parsed.activePeriod || '03';
+          activePeriod = parsed.activePeriod || '11';
         } else {
           companies = [...DEFAULT_COMPANIES];
           records = {};
@@ -622,7 +626,7 @@
 
     function createEmptyObligation() {
       return {
-        status: 'PENDING', // PENDING | FILED | NA
+        status: 'PENDING',
         type: 'NORMAL',
         operation: '',
         amount: 0,
@@ -687,11 +691,19 @@
     }
     async function saveAcuseBlob(op, file) {
       const db = await openVault();
-      if (!db || !op || !file) return;
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ name: file.name, type: file.type, blob: file, savedAt: Date.now() }, 'OP_' + op);
+      if (db && op && file) {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ name: file.name, type: file.type, blob: file, savedAt: Date.now() }, 'OP_' + op);
+      }
+      if (op && file && typeof window.__ctcCloudSaveAcuse === 'function') {
+        await window.__ctcCloudSaveAcuse(op, file);
+      }
     }
     async function getAcuseBlob(op) {
+      if (op && typeof window.__ctcCloudGetAcuse === 'function') {
+        const cloudRec = await window.__ctcCloudGetAcuse(op);
+        if (cloudRec && cloudRec.blob) return cloudRec;
+      }
       const db = await openVault();
       if (!db || !op) return null;
       return new Promise(resolve => {
@@ -1008,14 +1020,17 @@
               </td>
               ${cols.map(ob => {
                 const it = rec[ob.key];
+                const opBtn = it.operation
+                  ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-blue-700 underline hover:text-blue-900 font-extrabold">${escapeHtml(it.operation)}</button></div>`
+                  : '';
                 if (it.notObligated || it.status === 'NA') {
                   return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-[11px] font-bold text-slate-500">No aplica</div></td>`;
                 }
                 if (isObligationUnpaid(it, ob.hasPayment)) {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div>${it.operation ? `<button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-indigo-700 underline font-bold">${escapeHtml(it.operation)}</button>` : ''}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-rose-200 bg-rose-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-rose-700">$ Falta Pago</div><div class="text-[10px] font-bold text-rose-600">${formatMoney(it.amount)}</div>${opBtn}</div></td>`;
                 }
                 if (it.status === 'FILED') {
-                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${it.operation ? `<button type="button" onclick="event.stopPropagation(); openAcuseViewer('${escapeHtml(it.operation)}')" class="text-[10px] text-indigo-700 underline font-bold">${escapeHtml(it.operation)}</button>` : ''}</div></td>`;
+                  return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5"><div class="text-[11px] font-extrabold text-emerald-700">✔ Presentado</div><div class="text-[9px] font-bold text-slate-500">${escapeHtml(it.type || 'NORMAL')}</div>${opBtn}</div></td>`;
                 }
                 return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${activePeriod}')" class="px-2 py-2 text-center cursor-pointer"><div class="rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-bold text-amber-800">⏳ Pendiente<div class="text-[9px] font-normal text-amber-700">Clic para capturar</div></div></td>`;
               }).join('')}
@@ -1040,10 +1055,18 @@
               const it = ensureRecord(c.rfc, m)[ob.key];
               let cls = 'bg-amber-50 text-amber-800 border-amber-200';
               let txt = 'Pend.';
+              let clickJs = `openDetailModal('${escapeHtml(c.rfc)}','${m}')`;
               if (it.notObligated || it.status === 'NA') { cls = 'bg-slate-100 text-slate-500 border-slate-200'; txt = 'N/A'; }
-              else if (isObligationUnpaid(it, ob.hasPayment)) { cls = 'bg-rose-50 text-rose-700 border-rose-200'; txt = it.operation ? `${escapeHtml(it.operation)}` : 'Pago'; }
-              else if (it.status === 'FILED') { cls = 'bg-emerald-50 text-emerald-700 border-emerald-200'; txt = it.operation ? `${escapeHtml(it.operation)}` : '✔'; }
-              return `<td onclick="openDetailModal('${escapeHtml(c.rfc)}','${m}')" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 px-1 text-[10px] font-extrabold truncate" title="${escapeHtml(txt)}">${txt}</div></td>`;
+              else if (isObligationUnpaid(it, ob.hasPayment)) {
+                cls = 'bg-rose-50 text-rose-700 border-rose-200';
+                txt = it.operation ? escapeHtml(it.operation) : formatMoney(it.amount);
+                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}')`;
+              } else if (it.status === 'FILED') {
+                cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                txt = it.operation ? escapeHtml(it.operation) : '✔';
+                if (it.operation) clickJs = `openAcuseViewer('${escapeHtml(it.operation)}')`;
+              }
+              return `<td onclick="${clickJs}" class="px-1.5 py-2 text-center cursor-pointer"><div class="rounded-lg border ${cls} py-1 px-1 text-[10px] font-extrabold truncate" title="${escapeHtml(txt)}">${txt}</div></td>`;
             }).join('')}
           </tr>
         `).join('');
@@ -1056,7 +1079,6 @@
       if (hb) hb.textContent = `Ejercicio ${currentExerciseYear}`;
       populateFilters();
 
-      // Sincroniza selector de empresas con los demás filtros
       const cSel = document.getElementById('filter-company');
       if (cSel) {
         const curC = cSel.value || 'ALL';
@@ -1184,7 +1206,7 @@
     }
 
     /* =========================================================================
-       LECTURA AUTOMÁTICA DE ACUSES PDF / XML
+       LECTURA AUTOMÁTICA DE ACUSES PDF / XML (TODAS LAS EMPRESAS)
     ========================================================================= */
     function detectConcepts(text) {
       const u = String(text || '').toUpperCase();
@@ -1208,6 +1230,7 @@
       const files = Array.from(fileList || []);
       if (!files.length) return;
       let processed = 0;
+
       for (const file of files) {
         try {
           const isPdf = /\.pdf$/i.test(file.name) || (file.type || '').includes('pdf');
@@ -1215,7 +1238,7 @@
           const upper = `${file.name} ${txt}`.toUpperCase();
           const upperNoDash = upper.replace(/[^A-Z0-9]/g, '');
 
-          // Detecta RFC (tolerando guiones como ARK-250702-V4A o 0 vs O) o por Nombre / Razón Social para TODAS las empresas
+          // Detecta RFC (con o sin guiones / 0 vs O) o por Nombre / Razón Social para TODAS las empresas
           let matchedComp = companies.find(c => {
             const nr = normRfc(c.rfc);
             return nr.length >= 10 && (upperNoDash.includes(nr) || upperNoDash.replace(/O/g,'0').includes(nr.replace(/O/g,'0')));
@@ -1245,19 +1268,24 @@
           // Detecta obligación
           let obKey = forcedObKey || 'sat';
           const isSua = /SIPARE|FOLIO\s+SUA|CUOTAS\s+OBRERO|REGISTRO\s+PATRONAL|IMSS/.test(upper);
+          const isIsn = /ISN|SOBRE\s+N[ÓO]MINAS|IMPUESTO\s+SOBRE\s+NOMINA|TESORER[ÍI]A|FINANZAS/.test(upper);
           if (!forcedObKey) {
             if (isSua) obKey = 'imss';
-            else if (/ISN|SOBRE N[ÓO]MINAS|IMPUESTO SOBRE NOMINA/.test(upper)) obKey = 'isn';
-            else if (/DIOT|OPERACIONES CON TERCEROS/.test(upper)) obKey = 'diot';
-            else if (/BALANZA|CAT[ÁA]LOGO DE CUENTAS|CONTABILIDAD ELECTR/.test(upper)) obKey = 'cont';
+            else if (isIsn) obKey = 'isn';
+            else if (/DIOT|OPERACIONES\s+CON\s+TERCEROS/.test(upper)) obKey = 'diot';
+            else if (/BALANZA|CAT[ÁA]LOGO\s+DE\s+CUENTAS|CONTABILIDAD\s+ELECTR/.test(upper)) obKey = 'cont';
             else if (/ISR\s+SIMPLIFICADO\s+DE\s+CONFIANZA|IVA\s+SIMPLIFICADO\s+DE\s+CONFIANZA|RETENCIONES\s+POR\s+SERVICIOS\s+PROFESIONALES/.test(upper)) obKey = 'retprof';
           }
 
-          // Detecta periodo y año (soporta "11-2026" o "11.2026" o nombre del mes)
+          // Detecta periodo y año (soporta "202611", "11-2026", "11.2026" o nombre del mes)
           let period = activePeriod;
           let year = currentExerciseYear;
+          const yyyyMm = upper.match(/PERIODO[:\s]*(202[4-9]|203\d)(0[1-9]|1[0-2])\b/);
           const mmYyyy = upper.match(/\b(0[1-9]|1[0-2])[-./_](202[4-9]|203\d)\b/);
-          if (mmYyyy) {
+          if (yyyyMm) {
+            year = yyyyMm[1];
+            period = yyyyMm[2];
+          } else if (mmYyyy) {
             period = mmYyyy[1];
             year = mmYyyy[2];
           } else {
@@ -1288,8 +1316,18 @@
             captureLine = sipareLc ? sipareLc[1] : '';
             const flp = upper.match(/FECHA\s+L[ÍI]MITE\s+DE\s+PAGO[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = flp ? `${flp[3]}-${flp[2]}-${flp[1]}` : '';
+          } else if (obKey === 'isn' || isIsn) {
+            const isnFolio = upper.match(/FOLIO[:\s]*(\d{3,12})/);
+            op = isnFolio ? isnFolio[1] : '';
+            const isnTotal = upper.match(/TOTAL\s+A\s+PAGAR[\s\S]{0,40}\$?\s*([\d,]+\.\d{2})/);
+            amount = isnTotal ? parseFloat(isnTotal[1].replace(/,/g, '')) : 0;
+            const isnLc = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[\s\S]{0,40}\b([A-Z0-9]{18,22})\b/);
+            captureLine = isnLc ? isnLc[1] : '';
+            const vigIso = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{4}-\d{2}-\d{2})/);
+            const vigDmy = upper.match(/VIGENCIA\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
+            dueDate = vigIso ? vigIso[1] : (vigDmy ? `${vigDmy[3]}-${vigDmy[2]}-${vigDmy[1]}` : '');
           } else {
-            const opMatch = upper.match(/N[ÚU]MERO\s+DE\s+OPERACI[ÓO]N[:\s]*(\d{8,16})/) || file.name.match(/(\d{10,16})/);
+            const opMatch = upper.match(/N[ÚU]MERO\s+DE\s+OPERACI[ÓO]N[:\s]*(\d{6,16})/) || upper.match(/FOLIO[:\s]*(\d{4,14})/) || file.name.match(/(\d{10,16})/);
             op = opMatch ? opMatch[1] : '';
             const amtMatch = upper.match(/(?:IMPORTE\s+TOTAL\s*A\s*PAGAR|CANTIDAD\s+A\s+PAGAR|TOTAL\s+A\s+PAGAR)[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
             amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
@@ -1298,8 +1336,8 @@
             const vigMatch = upper.match(/VIGENTE\s+HASTA[:\s]*(\d{2})\/(\d{2})\/(\d{4})/);
             dueDate = vigMatch ? `${vigMatch[3]}-${vigMatch[2]}-${vigMatch[1]}` : '';
           }
-          const isComp = /COMPLEMENTARIA/.test(upper);
 
+          const isComp = /COMPLEMENTARIA/.test(upper);
           const rec = ensureRecord(matchedComp.rfc, period, year);
           const cur = rec[obKey];
           cur.status = 'FILED';
@@ -1311,12 +1349,12 @@
           const merged = new Set([...(cur.concepts || []), ...detectConcepts(txt)]);
           cur.concepts = Array.from(merged);
           processed++;
-          showToast(`✔ ${matchedComp.rfc} • ${obKey.toUpperCase()} • ${MONTHS_ES[period]} ${year}`);
+          showToast(`✔ ${matchedComp.rfc} • ${obKey.toUpperCase()} • ${MONTHS_ES[period]} ${year}${op ? ' • Folio ' + op : ''}`);
         } catch (err) { console.error(err); }
       }
       saveState();
       renderAll();
-      if (!processed) showToast('No se detectó un RFC coincidente en los archivos');
+      if (!processed) showToast('No se detectó un RFC o empresa coincidente en los archivos');
     }
 
     /* =========================================================================
@@ -1328,14 +1366,14 @@
       const title = document.getElementById('acuse-viewer-title');
       const body = document.getElementById('acuse-viewer-body');
       const dl = document.getElementById('acuse-viewer-download');
-      title.textContent = `Operación: ${op}`;
+      title.textContent = `Operación / Folio: ${op}`;
       body.innerHTML = '<div class="text-xs text-slate-500 py-8">Cargando acuse...</div>';
       dl.classList.add('hidden');
       modal.classList.remove('hidden');
 
       const record = await getAcuseBlob(op);
       if (!record || !record.blob) {
-        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">Operación ${escapeHtml(op)}</div><p class="text-xs text-slate-500 max-w-sm">Este folio aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
+        body.innerHTML = `<div class="text-center py-10 space-y-2"><div class="text-4xl">📄</div><div class="text-sm font-extrabold text-slate-900">Folio / Operación ${escapeHtml(op)}</div><p class="text-xs text-slate-500 max-w-sm">Este folio aún no tiene su PDF/XML guardado en este navegador. Usa <b>Adjuntar / Reemplazar PDF o XML</b> abajo para cargarlo.</p></div>`;
         return;
       }
 
@@ -1374,7 +1412,7 @@
     }
 
     /* =========================================================================
-       EXCEL, RESPALDO, COMPARTIR Y UTILIDADES
+       EXCEL, PDF CON LOGO, RESPALDO, COMPARTIR Y UTILIDADES
     ========================================================================= */
     function triggerExcelImport() {
       document.getElementById('excel-import-input')?.click();
@@ -1428,21 +1466,15 @@
       reader.readAsArrayBuffer(file);
     }
 
-    function exportToExcel() {
-      openExportCenterModal();
-    }
-
     function openExportCenterModal() {
       const lbl = document.getElementById('exp-year-label');
       if (lbl) lbl.textContent = currentExerciseYear;
       document.getElementById('export-center-modal').classList.remove('hidden');
     }
-
     function closeExportCenterModal() {
       document.getElementById('export-center-modal').classList.add('hidden');
     }
 
-    // Convierte el SVG oficial de CTConsultoría a PNG Base64 para incrustarlo en PDF
     function getOfficialLogoDataUrl() {
       return new Promise((resolve) => {
         try {
@@ -1478,7 +1510,6 @@
           ])
         };
       }
-
       if (scope === 'MISSING') {
         const rows = [];
         comps.forEach(c => {
@@ -1501,7 +1532,6 @@
           rows
         };
       }
-
       if (scope === 'YEAR_ALL') {
         const headers = ['RFC', 'Razón Social', 'Obligación', ...MONTH_KEYS.map(m => MONTHS_ES[m].slice(0, 3))];
         const rows = [];
@@ -1510,7 +1540,7 @@
             const line = [c.rfc, c.name, ob.short];
             MONTH_KEYS.forEach(m => {
               const it = ensureRecord(c.rfc, m)[ob.key];
-              line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? 'OK' : 'PEND');
+              line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? (it.operation || 'OK') : 'PEND');
             });
             rows.push(line);
           });
@@ -1521,7 +1551,6 @@
           headers, rows
         };
       }
-
       if (['sat','diot','cont','imss','isn','retprof'].includes(scope)) {
         const ob = OBLIGATIONS.find(o => o.key === scope);
         const headers = ['RFC', 'Razón Social', ...MONTH_KEYS.map(m => MONTHS_ES[m].slice(0, 3))];
@@ -1529,7 +1558,7 @@
           const line = [c.rfc, c.name];
           MONTH_KEYS.forEach(m => {
             const it = ensureRecord(c.rfc, m)[scope];
-            line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? 'OK' : 'PEND');
+            line.push(it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? 'PAGO' : it.status === 'FILED' ? (it.operation || 'OK') : 'PEND');
           });
           return line;
         });
@@ -1539,8 +1568,6 @@
           headers, rows
         };
       }
-
-      // MONTH (por defecto)
       return {
         title: `Tablero de Cumplimiento — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`,
         filename: `Control_Obligaciones_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}`,
@@ -1552,7 +1579,7 @@
             c.rfc, c.name, meta.type, meta.manager, meta.incharge,
             ...OBLIGATIONS.map(ob => {
               const it = rec[ob.key];
-              return it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? `PAGO (${formatMoney(it.amount)})` : it.status === 'FILED' ? 'PRESENTADO' : 'PENDIENTE';
+              return it.notObligated || it.status === 'NA' ? 'N/A' : isObligationUnpaid(it, ob.hasPayment) ? `PAGO (${formatMoney(it.amount)})` : it.status === 'FILED' ? (it.operation || 'PRESENTADO') : 'PENDIENTE';
             })
           ];
         })
@@ -1562,9 +1589,7 @@
     async function runCustomExport(format) {
       const scope = document.getElementById('exp-scope')?.value || 'MONTH';
       const ds = buildExportDataset(scope);
-      if (!ds.rows.length) {
-        return showToast('No hay registros para exportar en esta selección');
-      }
+      if (!ds.rows.length) return showToast('No hay registros para exportar en esta selección');
 
       if (format === 'EXCEL') {
         const aoa = [ds.headers, ...ds.rows];
@@ -1577,16 +1602,13 @@
         return;
       }
 
-      // PDF con Logo CTConsultoría
       if (!window.jspdf || !window.jspdf.jsPDF) {
         return showToast('Cargando librería PDF, intenta en un segundo...');
       }
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
       const logoUrl = await getOfficialLogoDataUrl();
-      if (logoUrl) {
-        doc.addImage(logoUrl, 'PNG', 32, 16, 48, 44);
-      }
+      if (logoUrl) doc.addImage(logoUrl, 'PNG', 32, 16, 48, 44);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14);
       doc.setTextColor(75, 14, 78);
@@ -1619,20 +1641,6 @@
       const sel = document.getElementById('exp-scope');
       if (sel) sel.value = 'CAPTURE_LINES';
       runCustomExport('EXCEL');
-    }
-
-    function exportCaptureLinesExcel() {
-      const items = getCaptureLineItems();
-      if (!items.length) return showToast('No hay líneas de captura para exportar');
-      const rows = items.map(it => ({
-        RFC: it.rfc, 'Razón Social': it.name, Periodo: `${MONTHS_ES[it.period]} ${currentExerciseYear}`,
-        Obligación: it.obShort, 'Fecha Vencimiento': formatDisplayDate(it.dueDate),
-        'Línea de Captura': it.captureLine, Importe: it.amount, Estatus: it.paid ? 'PAGADA' : 'PENDIENTE'
-      }));
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Lineas_de_Captura');
-      XLSX.writeFile(wb, `Lineas_Captura_CTC_${MONTHS_ES[activePeriod]}_${currentExerciseYear}.xlsx`);
     }
 
     function openNewCompanyModal() {
@@ -1715,6 +1723,165 @@
       }
       window.addEventListener('resize', syncFixedScrollbar);
     });
+  </script>
+
+  <!-- SINCRONIZACIÓN AUTOMÁTICA EN LA NUBE (DATOS Y ACUSES PDF/XML) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const badge = document.getElementById('cloud-sync-badge');
+    const setBadge = (text, cls) => {
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold ' + cls;
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ctc-obligaciones-app';
+    let db = null;
+    let user = null;
+    let saveTimer = null;
+    let applyingRemote = false;
+
+    function blobToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToBlob(dataUrl, fallbackType) {
+      const parts = dataUrl.split(',');
+      const mime = (parts[0].match(/:(.*?);/) || [])[1] || fallbackType || 'application/octet-stream';
+      const bin = atob(parts[1] || '');
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+
+    async function initCloud() {
+      if (typeof __firebase_config === 'undefined') {
+        setBadge('☁ Modo Local', 'bg-amber-100 text-amber-800');
+        return;
+      }
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        user = auth.currentUser;
+        if (!user) return;
+
+        setBadge('☁ Sincronizado', 'bg-emerald-100 text-emerald-800');
+
+        // Escucha en tiempo real del estado compartido
+        const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_state', 'main');
+        onSnapshot(stateRef, (snap) => {
+          if (!snap.exists()) return;
+          const remote = snap.data();
+          if (!remote || !Array.isArray(remote.companies)) return;
+          applyingRemote = true;
+          try {
+            companies = remote.companies;
+            records = remote.records || {};
+            currentExerciseYear = remote.currentExerciseYear || currentExerciseYear;
+            availableYears = Array.isArray(remote.availableYears) && remote.availableYears.length ? remote.availableYears : availableYears;
+            activePeriod = remote.activePeriod || activePeriod;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              currentExerciseYear, availableYears, activePeriod, companies, records
+            }));
+            renderAll();
+          } finally {
+            applyingRemote = false;
+          }
+        }, (err) => {
+          console.warn('onSnapshot error:', err);
+          setBadge('☁ Error sync', 'bg-rose-100 text-rose-700');
+        });
+      } catch (e) {
+        console.warn('Cloud init error:', e);
+        setBadge('☁ Modo Local', 'bg-amber-100 text-amber-800');
+      }
+    }
+
+    window.__ctcCloudSaveState = function (payload) {
+      if (!db || !user || applyingRemote) return;
+      clearTimeout(saveTimer);
+      setBadge('☁ Guardando...', 'bg-indigo-100 text-indigo-800');
+      saveTimer = setTimeout(async () => {
+        try {
+          const stateRef = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_state', 'main');
+          await setDoc(stateRef, {
+            currentExerciseYear: payload.currentExerciseYear,
+            availableYears: payload.availableYears,
+            activePeriod: payload.activePeriod,
+            companies: payload.companies,
+            records: payload.records,
+            updatedAt: Date.now()
+          });
+          setBadge('☁ Sincronizado', 'bg-emerald-100 text-emerald-800');
+        } catch (err) {
+          console.warn('Cloud saveState error:', err);
+          setBadge('☁ Error al guardar', 'bg-rose-100 text-rose-700');
+        }
+      }, 600);
+    };
+
+    window.__ctcCloudSaveAcuse = async function (op, file) {
+      if (!db || !user || !op || !file) return;
+      // Límite de seguridad por documento en la nube (~700 KB)
+      if (file.size > 700 * 1024) {
+        showToast('Acuse guardado local (supera 700 KB para enlace en nube)');
+        return;
+      }
+      try {
+        setBadge('☁ Subiendo acuse...', 'bg-indigo-100 text-indigo-800');
+        const dataUrl = await blobToDataUrl(file);
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
+        await setDoc(ref, {
+          op,
+          name: file.name || ('Acuse_' + op + '.pdf'),
+          type: file.type || 'application/pdf',
+          dataUrl,
+          savedAt: Date.now()
+        });
+        setBadge('☁ Sincronizado', 'bg-emerald-100 text-emerald-800');
+      } catch (err) {
+        console.warn('Cloud saveAcuse error:', err);
+        setBadge('☁ Error acuse', 'bg-rose-100 text-rose-700');
+      }
+    };
+
+    window.__ctcCloudGetAcuse = async function (op) {
+      if (!db || !user || !op) return null;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ctc_acuses', 'OP_' + op);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        if (!d || !d.dataUrl) return null;
+        return {
+          name: d.name,
+          type: d.type,
+          blob: dataUrlToBlob(d.dataUrl, d.type),
+          savedAt: d.savedAt || Date.now()
+        };
+      } catch (err) {
+        console.warn('Cloud getAcuse error:', err);
+        return null;
+      }
+    };
+
+    initCloud();
   </script>
 </body>
 </html>
