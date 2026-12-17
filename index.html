@@ -1914,8 +1914,8 @@
       if (/\b(isn|impuesto sobre n[oó]minas|n[oó]mina estatal|formato m[uú]ltiple de pago)\b/.test(hay)) return 'isn';
       if (/\b(diot|operaciones con terceros)\b/.test(hay)) return 'diot';
       if (/\b(contabilidad electr[oó]nica|balanza de comprobaci[oó]n|cat[aá]logo de cuentas)\b/.test(hay)) return 'cont';
+      if (/\b(resico|r[eé]gimen simplificado de confianza|retenciones por servicios profesionales|retenciones por arrendamiento|ret arren|ret\.?\s*arren|pagos por cuenta de terceros)\b/.test(hay)) return 'retprof';
       if (/isr personas morales|impuesto al valor agregado/.test(hay)) return 'sat';
-      if (/\b(resico|r[eé]gimen simplificado de confianza|retenciones por servicios profesionales)\b/.test(hay)) return 'retprof';
       if (/\b(isr|iva|pago provisional|declaraci[oó]n de impuestos|sat|acuse de recibo)\b/.test(hay)) return 'sat';
 
       if (expectedKey && OBLIGATIONS.some(o => o.key === expectedKey)) return expectedKey;
@@ -1988,9 +1988,11 @@
       const captureLine = lineMatch ? lineMatch[1].replace(/\s+/g, ' ').trim() : '';
 
       const amountPatterns = [
+        /(?:Obligado\s+a\s+pagar\s+por\s+internet|SECCI[OÓ]N\s+L[IÍ]NEA\s+DE\s+CAPTURA)[\s\S]{0,350}?\$\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
         /(?:Importe\s+total\s+a\s+pagar|Total\s+a\s+pagar|Importe\s+a\s+pagar|Monto\s+a\s+pagar|Cantidad\s+a\s+pagar)\s*[:$]*\s*\$?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
-        /(?:Importe\s+total|A\s+cargo|Total\s+a\s+cargo|Importe\s+de\s+pago|Monto\s+total)\s*[:$]*\s*\$?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
-        /\$\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]{2,}(?:\.[0-9]{1,2})?)/
+        /(?:Importe\s+total)[\s\S]{0,120}?\$\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
+        /\$\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]{2,}(?:\.[0-9]{1,2})?)/,
+        /(?:Importe\s+total|A\s+cargo|Total\s+a\s+cargo|Importe\s+de\s+pago|Monto\s+total)\s*[:$]*\s*\$?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i
       ];
       let amount = 0;
       for (const rx of amountPatterns) {
