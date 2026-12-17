@@ -462,6 +462,23 @@
           <button type="button" id="ctc-acuse-edit-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
             Editar datos del periodo
           </button>
+
+          <div id="ctc-acuse-pay-controls" class="hidden flex flex-wrap items-center gap-2 pl-2 border-l border-slate-200">
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              Fecha pago:
+              <input id="ctc-acuse-paydate" type="date" onchange="handleViewerPaymentDateChange(this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800 bg-white" />
+            </label>
+            <button type="button" id="ctc-acuse-clear-paydate" onclick="handleViewerPaymentDateChange('')" title="Quitar fecha de pago (vuelve a Falta Pago)" class="hidden px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">
+              ✕ Quitar
+            </button>
+            <label class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer">
+              🧾 Subir Comprobante
+              <input id="ctc-comprobante-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.xml" class="hidden" onchange="handleAttachComprobanteInViewer(event)" />
+            </label>
+            <button type="button" id="ctc-view-comprobante-btn" onclick="toggleViewerDocMode()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 cursor-pointer">
+              Ver Comprobante
+            </button>
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <a id="ctc-acuse-download-btn" download class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white">Descargar Acuse</a>
@@ -2589,6 +2606,7 @@
     (function () {
       const DB = 'CTC_Acuses_Files_2026', STORE = 'files';
       let ctx = null;
+      let viewerMode = 'acuse';
 
       function openDB() {
         return new Promise(res => {
@@ -2620,40 +2638,22 @@
         });
       };
 
-      window.openAcuseViewer = async (rfc, period, obKey) => {
-        ctx = { rfc, period, obKey };
-        const rec = ensureRecord(rfc, period)[obKey] || {};
-        const obMeta = OBLIGATIONS.find(o => o.key === obKey) || { short: obKey };
-        document.getElementById('ctc-acuse-modal-title').textContent = `${rfc} · ${MONTHS_ES[period]} ${currentExerciseYear} · ${obMeta.short}${rec.folio ? ' · Op: ' + rec.folio : ''}`;
-        document.getElementById('ctc-acuse-edit-btn').onclick = () => {
-          closeAcuseViewer();
-          openDetailModal(rfc, period);
-        };
-        const body = document.getElementById('ctc-acuse-modal-body');
-        const dl = document.getElementById('ctc-acuse-download-btn');
-        dl.classList.add('hidden');
-        body.innerHTML = '<p class="text-xs text-slate-600 font-medium">Cargando acuse...</p>';
-        document.getElementById('ctc-acuse-modal').classList.remove('hidden');
-        let entry = await window.ctcGetAcuseBlob(`${currentExerciseYear}::${rfc}::${period}::${obKey}`);
-        if (!entry) entry = await window.ctcGetAcuseBlob(`${rfc}::${period}::${obKey}`);
-        if (!entry && rec.folio) entry = await window.ctcGetAcuseBlob(`FOLIO::${rec.folio}`);
-
-        if (!entry || !entry.blob) {
-          body.innerHTML = `
-            <div class="text-center max-w-md p-6 bg-white rounded-2xl border border-slate-200">
-              <div class="text-3xl mb-2">📄</div>
-              <p class="text-sm font-bold text-slate-800">Folio / Operación: ${escapeHtml(rec.folio || 'Sin folio')}</p>
-              <p class="text-xs text-slate-500 mt-1">
-                No se encontró el archivo PDF/XML guardado en este navegador. Usa <b>"Subir / Reemplazar PDF o XML"</b> abajo para vincularlo y abrirlo siempre con un clic.
-              </p>
-            </div>`;
-          return;
-        }
+      async function renderBlobIntoViewer(entry, body, dl, fallbackName) {
         const url = URL.createObjectURL(entry.blob);
         dl.href = url;
-        dl.download = entry.name || `Acuse_${rfc}_${period}.pdf`;
+        dl.download = entry.name || fallbackName;
+        dl.textContent = viewerMode === 'comprobante' ? 'Descargar Comprobante' : 'Descargar Acuse';
         dl.classList.remove('hidden');
-        if ((entry.type || '').includes('pdf') || /\.pdf$/i.test(entry.name || '')) {
+
+        const mime = (entry.type || '').toLowerCase();
+        const name = (entry.name || '').toLowerCase();
+
+        if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(name)) {
+          body.innerHTML = `<img src="${url}" alt="${escapeHtml(entry.name || fallbackName)}" class="max-w-full max-h-[65vh] rounded-xl shadow-md border border-slate-300 bg-white object-contain" />`;
+          return;
+        }
+
+        if (mime.includes('pdf') || /\.pdf$/i.test(name)) {
           if (window.pdfjsLib) {
             try {
               const buf = await entry.blob.arrayBuffer();
@@ -2679,7 +2679,7 @@
               body.innerHTML = `
                 <div class="text-center max-w-md p-6 bg-white rounded-2xl border border-slate-200 space-y-3">
                   <div class="text-3xl">📄</div>
-                  <p class="text-sm font-bold text-slate-800">${escapeHtml(entry.name || 'Acuse.pdf')}</p>
+                  <p class="text-sm font-bold text-slate-800">${escapeHtml(entry.name || fallbackName)}</p>
                   <p class="text-xs text-slate-500">No se pudo previsualizar aquí, pero puedes descargarlo o abrirlo en una pestaña nueva.</p>
                   <a href="${url}" target="_blank" rel="noopener" class="inline-block px-4 py-2 rounded-xl text-xs font-bold bg-ctc-800 hover:bg-ctc-900 text-white">Abrir PDF en pestaña nueva</a>
                 </div>`;
@@ -2691,6 +2691,111 @@
           const txt = await entry.blob.text();
           body.innerHTML = `<pre class="w-full max-h-[60vh] overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-xl text-xs whitespace-pre-wrap">${escapeHtml(txt)}</pre>`;
         }
+      }
+
+      window.openAcuseViewer = async (rfc, period, obKey, mode = 'acuse') => {
+        ctx = { rfc, period, obKey };
+        viewerMode = mode;
+        const rec = ensureRecord(rfc, period)[obKey] || {};
+        const obMeta = OBLIGATIONS.find(o => o.key === obKey) || { short: obKey, hasPayment: false };
+        const modeLabel = mode === 'comprobante' ? ' · Comprobante de Pago' : '';
+        document.getElementById('ctc-acuse-modal-title').textContent = `${rfc} · ${MONTHS_ES[period]} ${currentExerciseYear} · ${obMeta.short}${rec.folio ? ' · Op: ' + rec.folio : ''}${modeLabel}`;
+        document.getElementById('ctc-acuse-edit-btn').onclick = () => {
+          closeAcuseViewer();
+          openDetailModal(rfc, period);
+        };
+
+        const payControls = document.getElementById('ctc-acuse-pay-controls');
+        const payInput = document.getElementById('ctc-acuse-paydate');
+        const clearPayBtn = document.getElementById('ctc-acuse-clear-paydate');
+        const toggleBtn = document.getElementById('ctc-view-comprobante-btn');
+
+        if (payControls) {
+          if (obMeta.hasPayment) {
+            payControls.classList.remove('hidden');
+            if (payInput) payInput.value = rec.paymentDate || '';
+            if (clearPayBtn) clearPayBtn.classList.toggle('hidden', !rec.paymentDate);
+          } else {
+            payControls.classList.add('hidden');
+          }
+        }
+
+        const compEntry = await window.ctcGetAcuseBlob(`COMP::${currentExerciseYear}::${rfc}::${period}::${obKey}`);
+        if (toggleBtn) {
+          const hasComp = Boolean(compEntry && compEntry.blob);
+          toggleBtn.classList.toggle('hidden', !hasComp);
+          toggleBtn.textContent = viewerMode === 'comprobante' ? 'Ver Acuse Original' : 'Ver Comprobante';
+        }
+
+        const body = document.getElementById('ctc-acuse-modal-body');
+        const dl = document.getElementById('ctc-acuse-download-btn');
+        dl.classList.add('hidden');
+        body.innerHTML = `<p class="text-xs text-slate-600 font-medium">Cargando ${viewerMode === 'comprobante' ? 'comprobante' : 'acuse'}...</p>`;
+        document.getElementById('ctc-acuse-modal').classList.remove('hidden');
+
+        let entry = null;
+        if (viewerMode === 'comprobante') {
+          entry = compEntry;
+        } else {
+          entry = await window.ctcGetAcuseBlob(`${currentExerciseYear}::${rfc}::${period}::${obKey}`);
+          if (!entry) entry = await window.ctcGetAcuseBlob(`${rfc}::${period}::${obKey}`);
+          if (!entry && rec.folio) entry = await window.ctcGetAcuseBlob(`FOLIO::${rec.folio}`);
+        }
+
+        if (!entry || !entry.blob) {
+          body.innerHTML = `
+            <div class="text-center max-w-md p-6 bg-white rounded-2xl border border-slate-200">
+              <div class="text-3xl mb-2">📄</div>
+              <p class="text-sm font-bold text-slate-800">${viewerMode === 'comprobante' ? 'Comprobante de Pago' : 'Folio / Operación: ' + escapeHtml(rec.folio || 'Sin folio')}</p>
+              <p class="text-xs text-slate-500 mt-1">
+                ${viewerMode === 'comprobante'
+                  ? 'Aún no has subido un comprobante de pago para esta obligación. Usa el botón <b>"🧾 Subir Comprobante"</b> abajo.'
+                  : 'No se encontró el archivo PDF/XML guardado en este navegador. Usa <b>"Subir / Reemplazar PDF o XML"</b> abajo para vincularlo y abrirlo siempre con un clic.'}
+              </p>
+            </div>`;
+          return;
+        }
+
+        await renderBlobIntoViewer(entry, body, dl, `${viewerMode === 'comprobante' ? 'Comprobante' : 'Acuse'}_${rfc}_${period}.pdf`);
+      };
+
+      window.toggleViewerDocMode = () => {
+        if (!ctx) return;
+        const nextMode = viewerMode === 'comprobante' ? 'acuse' : 'comprobante';
+        openAcuseViewer(ctx.rfc, ctx.period, ctx.obKey, nextMode);
+      };
+
+      window.handleViewerPaymentDateChange = (newDate) => {
+        if (!ctx) return;
+        const rec = ensureRecord(ctx.rfc, ctx.period)[ctx.obKey];
+        if (!rec) return;
+        const cleanDate = (newDate || '').trim();
+        rec.paymentDate = cleanDate;
+        rec.paid = cleanDate ? true : (Number(rec.amount || 0) <= 0);
+        const payInput = document.getElementById('ctc-acuse-paydate');
+        const clearPayBtn = document.getElementById('ctc-acuse-clear-paydate');
+        if (payInput) payInput.value = cleanDate;
+        if (clearPayBtn) clearPayBtn.classList.toggle('hidden', !cleanDate);
+        renderAll();
+        showToast(cleanDate ? `Fecha de pago guardada (${cleanDate.split('-').reverse().join('/')}) — Marcado como Pagado` : 'Fecha de pago borrada — Vuelve a Falta Pago');
+      };
+
+      window.handleAttachComprobanteInViewer = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !ctx) return;
+        await window.ctcSaveAcuseBlob(`COMP::${currentExerciseYear}::${ctx.rfc}::${ctx.period}::${ctx.obKey}`, file);
+        const rec = ensureRecord(ctx.rfc, ctx.period)[ctx.obKey];
+        if (rec) {
+          rec.paymentProofName = file.name;
+          if (!rec.paymentDate) {
+            rec.paymentDate = getTodayIso();
+            rec.paid = true;
+          }
+        }
+        e.target.value = '';
+        renderAll();
+        showToast(`Comprobante guardado: ${file.name}`);
+        openAcuseViewer(ctx.rfc, ctx.period, ctx.obKey, 'comprobante');
       };
 
       window.closeAcuseViewer = () => document.getElementById('ctc-acuse-modal').classList.add('hidden');
