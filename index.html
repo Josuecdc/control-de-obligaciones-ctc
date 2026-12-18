@@ -33,6 +33,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- SheetJS (Excel Import/Export) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS (Exportación Excel con Logo CTConsultoría, Colores y Hojas Separadas) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <!-- jsPDF + AutoTable (Exportación de Reportes PDF con Logo CTConsultoría) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -1696,8 +1698,17 @@
           } else {
             const opMatch = upper.match(/N[ÚU]MERO\s+DE\s+OPERACI[ÓO]N[:\s]*(\d{6,16})/) || upper.match(/FOLIO[:\s]*(\d{4,14})/) || file.name.match(/(\d{10,16})/);
             op = opMatch ? opMatch[1] : '';
-            const amtMatch = upper.match(/(?:IMPORTE\s+TOTAL\s*A\s*PAGAR|CANTIDAD\s+A\s+PAGAR|TOTAL\s+A\s+PAGAR)[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
-            amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
+            const totalPayMatch =
+              upper.match(/IMPORTE\s+TOTAL\s*A\s*PAGAR[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/) ||
+              upper.match(/TOTAL\s+A\s+PAGAR[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/);
+            if (totalPayMatch) {
+              amount = parseFloat(totalPayMatch[1].replace(/,/g, '')) || 0;
+            } else {
+              const allQty = [...upper.matchAll(/CANTIDAD\s+A\s+PAGAR[:\s]*\$?\s*([\d,]+(?:\.\d{1,2})?)/g)];
+              if (allQty.length) {
+                amount = allQty.reduce((acc, m) => acc + (parseFloat(m[1].replace(/,/g, '')) || 0), 0);
+              }
+            }
             const lcMatch = upper.match(/L[ÍI]NEA\s+DE\s+CAPTURA[:\s]*((?:[A-Z0-9]{4}\s+){3,5}[A-Z0-9]{2,4})/);
             const lcCandidate = lcMatch ? lcMatch[1].trim() : '';
             captureLine = (lcCandidate && (lcCandidate.match(/\d/g) || []).length >= 8) ? lcCandidate : '';
@@ -1718,10 +1729,21 @@
           if (amount > 0) cur.amount = amount;
           if (captureLine) cur.captureLine = captureLine;
           if (dueDate) cur.dueDate = dueDate;
-          const merged = new Set([...(cur.concepts || []), ...detectConcepts(txt)]);
+          const detectedList = detectConcepts(txt);
+          const merged = new Set([...(cur.concepts || []), ...detectedList]);
           cur.concepts = Array.from(merged);
+          // Marca automáticamente como N/A este mes los impuestos del SAT que no vengan en el acuse
+          if (obKey === 'sat') {
+            if (!rec._conceptManual) rec._conceptManual = {};
+            const satConceptIds = ['isr_pm', 'isr_sal', 'iva_pm', 'iva_ret', 'isr_arr', 'isr_resico', 'iva_resico'];
+            satConceptIds.forEach(cid => {
+              if (!merged.has(cid) && !rec._conceptManual[cid]) {
+                rec._conceptManual[cid] = 'NA';
+              }
+            });
+          }
           processed++;
-          showToast(`✔ ${matchedComp.rfc} • ${obKey.toUpperCase()} • ${MONTHS_ES[period]} ${year}${op ? ' • Folio ' + op : ''}`);
+          showToast(`✔ ${matchedComp.rfc} • ${obKey.toUpperCase()} • ${MONTHS_ES[period]} ${year}${op ? ' • Folio ' + op : ''}${amount > 0 ? ' • ' + formatMoney(amount) : ''}`);
         } catch (err) { console.error(err); }
       }
       saveState();
@@ -2100,6 +2122,12 @@
       if (!ds.rows.length) return showToast('No hay registros para exportar en esta selección');
 
       if (format === 'EXCEL') {
+        if (window.ExcelJS) {
+          await exportStyledExcel(scope, ds);
+          showToast('✔ Excel CTConsultoría descargado con logo y hojas separadas');
+          closeExportCenterModal();
+          return;
+        }
         const aoa = [ds.headers, ...ds.rows];
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         const wb = XLSX.utils.book_new();
@@ -2129,13 +2157,105 @@
         startY: 70,
         head: [ds.headers],
         body: ds.rows,
-        styles: { fontSize: ds.headers.length > 10 ? 6.5 : 7.5, cellPadding: 3 },
+        styles: { fontSize: ds.headers.length > 10 ? 6.5 : 7.5, cellPadding: 3, lineColor: [203, 213, 225], lineWidth: 0.3 },
         headStyles: { fillColor: [38, 9, 68], textColor: [255, 255, 255], fontStyle: 'bold' },
-        alternateRowStyles: { fillColor: [248, 250, 252] }
+        alternateRowStyles: { fillColor: [243, 232, 255] },
+        didParseCell: function(data) {
+          if (data.section === 'body') {
+            const s = String(data.cell.raw || '').toUpperCase();
+            if (s === 'PAGADA' || s === 'PRESENTADO' || s === 'OK' || s.startsWith('✔')) {
+              data.cell.styles.fillColor = [220, 252, 231];
+              data.cell.styles.textColor = [22, 101, 52];
+              data.cell.styles.fontStyle = 'bold';
+            } else if (s === 'PENDIENTE' || s === 'PEND' || s.startsWith('PAGO')) {
+              data.cell.styles.fillColor = [254, 243, 199];
+              data.cell.styles.textColor = [146, 64, 14];
+              data.cell.styles.fontStyle = 'bold';
+            } else if (s === 'FALTA PAGO' || s.includes('FALTA PAGO')) {
+              data.cell.styles.fillColor = [254, 226, 226];
+              data.cell.styles.textColor = [153, 27, 27];
+              data.cell.styles.fontStyle = 'bold';
+            } else if (s === 'N/A') {
+              data.cell.styles.fillColor = [241, 245, 249];
+              data.cell.styles.textColor = [100, 116, 139];
+            }
+          }
+        }
       });
 
+      // Páginas separadas en PDF igual que en Excel: CONTA ELECTRONICA, DIOT y PAGOS PROVISIONALES
+      if (scope === 'MONTH' || scope === 'YEAR_ALL') {
+        const addExtraPdfPage = (pageTitle, headers, rows) => {
+          doc.addPage();
+          if (logoUrl) doc.addImage(logoUrl, 'PNG', 32, 16, 48, 44);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(14);
+          doc.setTextColor(75, 14, 78);
+          doc.text('CTConsultoría — Control de Obligaciones', 90, 34);
+          doc.setFontSize(10);
+          doc.setTextColor(71, 85, 105);
+          doc.text(`${pageTitle}  |  Generado: ${new Date().toLocaleDateString('es-MX')}`, 90, 50);
+          doc.autoTable({
+            startY: 70,
+            head: [headers],
+            body: rows,
+            styles: { fontSize: headers.length > 10 ? 6.5 : 7.5, cellPadding: 3, lineColor: [203, 213, 225], lineWidth: 0.3 },
+            headStyles: { fillColor: [38, 9, 68], textColor: [255, 255, 255], fontStyle: 'bold' },
+            alternateRowStyles: { fillColor: [243, 232, 255] },
+            didParseCell: function(data) {
+              if (data.section === 'body') {
+                const s = String(data.cell.raw || '').toUpperCase();
+                if (s === 'PAGADA' || s === 'PRESENTADO' || s === 'OK' || s.startsWith('✔')) {
+                  data.cell.styles.fillColor = [220, 252, 231];
+                  data.cell.styles.textColor = [22, 101, 52];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (s === 'PENDIENTE' || s === 'PEND' || s.startsWith('PAGO')) {
+                  data.cell.styles.fillColor = [254, 243, 199];
+                  data.cell.styles.textColor = [146, 64, 14];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (s === 'FALTA PAGO' || s.includes('FALTA PAGO')) {
+                  data.cell.styles.fillColor = [254, 226, 226];
+                  data.cell.styles.textColor = [153, 27, 27];
+                  data.cell.styles.fontStyle = 'bold';
+                } else if (s === 'N/A') {
+                  data.cell.styles.fillColor = [241, 245, 249];
+                  data.cell.styles.textColor = [100, 116, 139];
+                }
+              }
+            }
+          });
+        };
+
+        const contDs = buildExportDataset('cont');
+        addExtraPdfPage(contDs.title, contDs.headers, contDs.rows);
+
+        const diotDs = buildExportDataset('diot');
+        addExtraPdfPage(diotDs.title, diotDs.headers, diotDs.rows);
+
+        const comps = getFilteredCompanies();
+        const payHeaders = ['ENCARGADO', 'TIPO', 'RFC', 'RAZÓN SOCIAL', 'OBLIGACIÓN', 'MES', 'IMPORTE', 'FECHA PAGO', 'PAGADO'];
+        const payRows = [];
+        comps.forEach(c => {
+          const meta = getEffectiveCompanyMeta(c, activePeriod);
+          const rec = ensureRecord(c.rfc, activePeriod);
+          OBLIGATIONS.forEach(ob => {
+            if (!ob.hasPayment) return;
+            const it = rec[ob.key];
+            if (it && (Number(it.amount) > 0 || it.captureLine)) {
+              payRows.push([
+                meta.incharge || '—', meta.type, c.rfc, c.name, ob.short,
+                MONTHS_ES[activePeriod], formatMoney(it.amount),
+                it.paidDate ? formatDisplayDate(it.paidDate) : (it.dueDate ? formatDisplayDate(it.dueDate) : '—'),
+                it.paid ? 'PAGADA' : 'PENDIENTE'
+              ]);
+            }
+          });
+        });
+        addExtraPdfPage(`Pagos Provisionales y Líneas de Captura — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`, payHeaders, payRows);
+      }
+
       doc.save(`${ds.filename}.pdf`);
-      showToast('✔ PDF descargado con logo CTConsultoría');
+      showToast('✔ PDF descargado con logo CTConsultoría y hojas separadas');
       closeExportCenterModal();
     }
 
@@ -2150,36 +2270,234 @@
       if (sel) sel.value = 'CAPTURE_LINES';
       runCustomExport('EXCEL');
     }
-    function saveAllAndBackup() {
+
+    async function exportStyledExcel(scope, ds) {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'CTConsultoría';
+      wb.created = new Date();
+      const logoUrl = await getOfficialLogoDataUrl();
+      let logoId = null;
+      if (logoUrl) {
+        logoId = wb.addImage({ base64: logoUrl, extension: 'png' });
+      }
+
+      const styleSheet = (ws, titleText, headers, rows, tabColor) => {
+        ws.properties.tabColor = { argb: tabColor };
+        ws.views = [{ showGridLines: true, state: 'frozen', ySplit: 5 }];
+        ws.getRow(1).height = 24;
+        ws.getRow(2).height = 20;
+        ws.getRow(3).height = 18;
+        ws.getRow(4).height = 10;
+
+        if (logoId !== null) {
+          ws.addImage(logoId, { tl: { col: 0, row: 0 }, ext: { width: 76, height: 64 } });
+        }
+        const lastCol = Math.max(headers.length, 6);
+        ws.mergeCells(1, 2, 1, lastCol);
+        ws.mergeCells(2, 2, 2, lastCol);
+        ws.mergeCells(3, 2, 3, lastCol);
+
+        const t1 = ws.getCell(1, 2);
+        t1.value = 'CTConsultoría — Control de Obligaciones';
+        t1.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF4B0E4E' } };
+        t1.alignment = { vertical: 'middle', horizontal: 'left' };
+
+        const t2 = ws.getCell(2, 2);
+        t2.value = titleText;
+        t2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF260944' } };
+        t2.alignment = { vertical: 'middle', horizontal: 'left' };
+
+        const t3 = ws.getCell(3, 2);
+        t3.value = `Ejercicio ${currentExerciseYear}  |  Generado: ${new Date().toLocaleDateString('es-MX')}`;
+        t3.font = { name: 'Calibri', size: 9, color: { argb: 'FF64748B' } };
+        t3.alignment = { vertical: 'middle', horizontal: 'left' };
+
+        const hRow = ws.getRow(5);
+        hRow.height = 26;
+        headers.forEach((h, i) => {
+          const cell = hRow.getCell(i + 1);
+          cell.value = h;
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF260944' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF18052C' } },
+            bottom: { style: 'medium', color: { argb: 'FF531B8C' } },
+            left: { style: 'thin', color: { argb: 'FF4B0E4E' } },
+            right: { style: 'thin', color: { argb: 'FF4B0E4E' } }
+          };
+        });
+
+        rows.forEach((r, idx) => {
+          const row = ws.getRow(6 + idx);
+          row.height = 20;
+          const zebra = idx % 2 === 1 ? 'FFF3E8FF' : 'FFFFFFFF';
+          r.forEach((val, ci) => {
+            const cell = row.getCell(ci + 1);
+            cell.value = val;
+            const s = String(val || '').toUpperCase();
+            let fg = zebra;
+            let fc = 'FF0F172A';
+            let bold = false;
+            if (s === 'PAGADA' || s === 'PRESENTADO' || s === 'OK' || s.startsWith('✔')) {
+              fg = 'FFDCFCE7'; fc = 'FF166534'; bold = true;
+            } else if (s === 'PENDIENTE' || s === 'PEND' || s.startsWith('PAGO')) {
+              fg = 'FFFEF3C7'; fc = 'FF92400E'; bold = true;
+            } else if (s === 'FALTA PAGO' || s.includes('FALTA PAGO')) {
+              fg = 'FFFEE2E2'; fc = 'FF991B1B'; bold = true;
+            } else if (s === 'N/A') {
+              fg = 'FFF1F5F9'; fc = 'FF64748B';
+            }
+            cell.font = { name: 'Calibri', size: 9, bold, color: { argb: fc } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fg } };
+            cell.alignment = { vertical: 'middle', horizontal: ci <= 1 ? 'left' : 'center', wrapText: true };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+            };
+          });
+        });
+
+        ws.columns.forEach((col, i) => {
+          const headerLen = String(headers[i] || '').length;
+          col.width = i === 1 ? 34 : i === 0 ? 18 : Math.min(Math.max(headerLen + 4, 13), 24);
+        });
+        ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + rows.length, column: headers.length } };
+      };
+
+      const comps = getFilteredCompanies();
+      const wsMain = wb.addWorksheet('OBLIGACIONES FISCALES');
+      styleSheet(wsMain, ds.title, ds.headers, ds.rows, 'FF531B8C');
+
+      // Hojas separadas solicitadas: CONTA ELECTRONICA, DIOT y PAGOS PROVISIONALES
+      if (scope === 'MONTH' || scope === 'YEAR_ALL') {
+        const contDs = buildExportDataset('cont');
+        const wsCont = wb.addWorksheet('CONTA ELECTRONICA');
+        styleSheet(wsCont, contDs.title, contDs.headers, contDs.rows, 'FF38BDF8');
+
+        const diotDs = buildExportDataset('diot');
+        const wsDiot = wb.addWorksheet('DIOT');
+        styleSheet(wsDiot, diotDs.title, diotDs.headers, diotDs.rows, 'FF60A5FA');
+
+        const payHeaders = ['ENCARGADO', 'TIPO', 'RFC', 'RAZÓN SOCIAL', 'OBLIGACIÓN', 'MES', 'IMPORTE', 'FECHA PAGO', 'PAGADO'];
+        const payRows = [];
+        comps.forEach(c => {
+          const meta = getEffectiveCompanyMeta(c, activePeriod);
+          const rec = ensureRecord(c.rfc, activePeriod);
+          OBLIGATIONS.forEach(ob => {
+            if (!ob.hasPayment) return;
+            const it = rec[ob.key];
+            if (it && (Number(it.amount) > 0 || it.captureLine)) {
+              payRows.push([
+                meta.incharge || '—', meta.type, c.rfc, c.name, ob.short,
+                MONTHS_ES[activePeriod], formatMoney(it.amount),
+                it.paidDate ? formatDisplayDate(it.paidDate) : (it.dueDate ? formatDisplayDate(it.dueDate) : '—'),
+                it.paid ? 'PAGADA' : 'PENDIENTE'
+              ]);
+            }
+          });
+        });
+        const wsPay = wb.addWorksheet('PAGOS PROVISIONALES');
+        styleSheet(wsPay, `Pagos Provisionales y Líneas de Captura — ${MONTHS_ES[activePeriod]} ${currentExerciseYear}`, payHeaders, payRows, 'FF10B981');
+      }
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${ds.filename}.xlsx`;
+      a.click();
+    }
+
+    async function exportAllVaultAcuses() {
+      const db = await openVault();
+      if (!db) return {};
+      return new Promise(resolve => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const out = {};
+        const req = store.openCursor();
+        req.onsuccess = async (e) => {
+          const cursor = e.target.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          const val = cursor.value;
+          if (val && val.blob) {
+            const dataUrl = await new Promise(r => {
+              const fr = new FileReader();
+              fr.onload = () => r(fr.result);
+              fr.onerror = () => r('');
+              fr.readAsDataURL(val.blob);
+            });
+            if (dataUrl) out[cursor.key] = { name: val.name, type: val.type, dataUrl };
+          }
+          cursor.continue();
+        };
+        req.onerror = () => resolve(out);
+      });
+    }
+
+    async function importAllVaultAcuses(acusesMap) {
+      if (!acusesMap || typeof acusesMap !== 'object') return;
+      const db = await openVault();
+      for (const [k, info] of Object.entries(acusesMap)) {
+        if (!info || !info.dataUrl) continue;
+        try {
+          const res = await fetch(info.dataUrl);
+          const blob = await res.blob();
+          const fileType = info.type || blob.type || 'application/pdf';
+          const fileName = info.name || `${k}.pdf`;
+          const fileObj = new File([blob], fileName, { type: fileType });
+          if (db) {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put({ name: fileName, type: fileType, blob: fileObj, savedAt: Date.now() }, k);
+          }
+          if (typeof window.__ctcCloudSaveAcuse === 'function') {
+            const cleanOp = String(k).replace(/^(OP_|REC_)/, '');
+            await window.__ctcCloudSaveAcuse(cleanOp, fileObj);
+          }
+        } catch (_) {}
+      }
+    }
+
+    async function saveAllAndBackup() {
       saveState();
+      const acuses = await exportAllVaultAcuses();
       const now = new Date();
       const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records, acuses }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Respaldo_CTC_${stamp}.json`;
       a.click();
-      showToast('💾 Guardado y respaldo descargado automáticamente');
+      showToast('💾 Guardado completo (con todos los acuses y pagos)');
     }
-    function backupJson() {
-      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records }, null, 2)], { type: 'application/json' });
+    async function backupJson() {
+      const acuses = await exportAllVaultAcuses();
+      const blob = new Blob([JSON.stringify({ currentExerciseYear, availableYears, activePeriod, companies, records, acuses }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Respaldo_CTC_${currentExerciseYear}.json`;
       a.click();
+      showToast('Respaldo descargado con acuses y pagos');
     }
     function restoreJson(file) {
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (Array.isArray(parsed.companies)) companies = parsed.companies;
           if (parsed.records) records = parsed.records;
           if (parsed.currentExerciseYear) currentExerciseYear = parsed.currentExerciseYear;
+          if (parsed.acuses) await importAllVaultAcuses(parsed.acuses);
           saveState();
           renderAll();
-          showToast('Respaldo restaurado');
+          showToast('✔ Respaldo restaurado (datos, pagos y acuses)');
         } catch (_) { showToast('Archivo inválido'); }
       };
       reader.readAsText(file);
@@ -2230,6 +2548,118 @@
         track.addEventListener('scroll', () => { wrap.scrollLeft = track.scrollLeft; }, { passive: true });
       }
       window.addEventListener('resize', syncFixedScrollbar);
+    });
+  </script>
+
+  <!-- CONEXIÓN EN TIEMPO REAL CON FIREBASE (FIRESTORE + STORAGE) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getBlob, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyADOeNaksyb29cb318j3ydv5fTzP463mn8",
+      authDomain: "ctc-consultoria-abd06.firebaseapp.com",
+      projectId: "ctc-consultoria-abd06",
+      storageBucket: "ctc-consultoria-abd06.firebasestorage.app",
+      messagingSenderId: "333802046478",
+      appId: "1:333802046478:web:2fd81ed8ed28c26a6de85f",
+      measurementId: "G-KN6229RCS2"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const stateDocRef = doc(db, "ctc_data", "main_state");
+    let isApplyingRemote = false;
+
+    function setCloudBadge(text, cls) {
+      const badge = document.getElementById("cloud-sync-badge");
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = "px-2 py-0.5 rounded-full text-[10px] font-extrabold " + cls;
+    }
+
+    // Guardar estado en Firestore (empresas, obligaciones, fechas y pagos)
+    window.__ctcCloudSaveState = async function(payload) {
+      if (isApplyingRemote) return;
+      try {
+        setCloudBadge("☁ Guardando...", "bg-amber-100 text-amber-800");
+        await setDoc(stateDocRef, {
+          ...payload,
+          updatedAt: Date.now()
+        });
+        setCloudBadge("☁ Sincronizado", "bg-emerald-100 text-emerald-800");
+      } catch (err) {
+        console.warn("Firebase save error:", err);
+        setCloudBadge("☁ Error de red", "bg-rose-100 text-rose-800");
+      }
+    };
+
+    // Subir acuse PDF/XML o comprobante de pago a Firebase Storage
+    window.__ctcCloudSaveAcuse = async function(op, file) {
+      if (!op || !file) return;
+      try {
+        const safeKey = String(op).replace(/[^a-zA-Z0-9_|.-]/g, "_");
+        const storageRef = ref(storage, "acuses/" + safeKey);
+        await uploadBytes(storageRef, file, {
+          contentType: file.type || "application/pdf",
+          customMetadata: { originalName: file.name || "acuse.pdf" }
+        });
+      } catch (err) {
+        console.warn("Firebase Storage upload error:", err);
+      }
+    };
+
+    // Descargar acuse desde Firebase Storage
+    window.__ctcCloudGetAcuse = async function(op) {
+      if (!op) return null;
+      try {
+        const safeKey = String(op).replace(/[^a-zA-Z0-9_|.-]/g, "_");
+        const storageRef = ref(storage, "acuses/" + safeKey);
+        const blob = await getBlob(storageRef);
+        return { name: safeKey, type: blob.type || "application/pdf", blob };
+      } catch (_) {
+        return null;
+      }
+    };
+
+    // Eliminar acuse de Firebase Storage
+    window.__ctcCloudDeleteAcuse = async function(op) {
+      if (!op) return;
+      try {
+        const safeKey = String(op).replace(/[^a-zA-Z0-9_|.-]/g, "_");
+        const storageRef = ref(storage, "acuses/" + safeKey);
+        await deleteObject(storageRef);
+      } catch (_) {}
+    };
+
+    // Escuchar cambios en vivo desde otras computadoras
+    onSnapshot(stateDocRef, (snap) => {
+      if (!snap.exists()) {
+        setCloudBadge("☁ Conectado", "bg-emerald-100 text-emerald-800");
+        return;
+      }
+      const data = snap.data();
+      if (!data || !Array.isArray(data.companies)) return;
+      isApplyingRemote = true;
+      companies = data.companies;
+      records = data.records || {};
+      if (data.currentExerciseYear) currentExerciseYear = data.currentExerciseYear;
+      if (Array.isArray(data.availableYears) && data.availableYears.length) availableYears = data.availableYears;
+      if (data.activePeriod) activePeriod = data.activePeriod;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          currentExerciseYear, availableYears, activePeriod, companies, records
+        }));
+      } catch (_) {}
+      renderAll();
+      isApplyingRemote = false;
+      setCloudBadge("☁ Sincronizado", "bg-emerald-100 text-emerald-800");
+    }, (err) => {
+      console.warn("Firebase snapshot error:", err);
+      setCloudBadge("☁ Sin permisos", "bg-rose-100 text-rose-800");
     });
   </script>
 </body>
